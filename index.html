@@ -1478,6 +1478,7 @@ function resume() { mode = 'play'; acc = 0; lastInput = performance.now(); $('ti
 function menu() { if (mode === 'play') home(true); else if (mode === 'paused') resume(); else if (mode === 'end') home(false); }
 
 function start() {
+  abandon('restart');
   audio(); ac?.resume();
   const st = stat(); st.trials++; save();
   sim = fresh((Date.now() & 0xffff) + 1); paintMat(sim); mode = 'play'; acc = 0; saidFlags = {}; lastInput = performance.now();
@@ -1552,14 +1553,13 @@ for (const el of document.querySelectorAll('.key')) {
 addEventListener('click', e => e.target.closest?.('button')?.blur());
 function toggleMute() { muted = !muted; $('mute').textContent = muted ? 'SOUND OFF' : 'SOUND ON'; }
 $('mute').onclick = toggleMute; $('menu').onclick = menu; $('start').onclick = go; $('again').onclick = start;
-// Leaving a paused trial (restart or quit) is reported as abandoning it.
-const abandon = how => { if (mode === 'paused' && sim) track('trial_abandon', { task: cur, how, seconds: +sim.t.toFixed(1) }); };
-$('restart').onclick = () => { abandon('restart'); start(); }; $('quit').onclick = () => { abandon('quit'); home(false); }; $('toMenu').onclick = () => home(false);
+const abandon = how => { if ((mode === 'play' || mode === 'paused') && sim) track('trial_abandon', { task: cur, how, seconds: +sim.t.toFixed(1) }); };
+$('restart').onclick = start; $('quit').onclick = () => { abandon('quit'); home(false); }; $('toMenu').onclick = () => home(false);
 $('reset').onclick = () => {
   if (!armed) { armed = true; $('reset').textContent = 'Click again to erase every score'; return; }
   armed = false; for (const id in store.lv) store.lv[id] = blank(); delete store.daily; save(); scoreline(); $('reset').textContent = 'All scores erased'; track('scorecard_reset');
 };
-$('copy').onclick = async () => { track('share', { method: 'copy', task: cur }); try { await navigator.clipboard.writeText(lastResult); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed'; } };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(lastResult); track('share', { method: 'copy', task: cur }); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed'; } };
 
 home(false);
 scoreline(); draw(sim); requestAnimationFrame(frame);
