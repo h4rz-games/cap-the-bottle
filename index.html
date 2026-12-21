@@ -663,6 +663,16 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const C = Sim.C, $ = id => document.getElementById(id);
+
+// Google Analytics. Leave GA_ID empty and nothing loads or gets sent.
+const GA_ID = '';
+window.dataLayer = window.dataLayer || [];
+function gtag() { dataLayer.push(arguments); }
+if (GA_ID) {
+  const tag = document.createElement('script'); tag.async = true; tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.appendChild(tag);
+  gtag('js', new Date()); gtag('config', GA_ID);
+}
+const track = (name, params) => { if (GA_ID) gtag('event', name, params); };
 const store = (() => { try { return JSON.parse(localStorage.getItem('cap-the-bottle')) || {}; } catch { return {}; } })();
 const blank = () => ({ trials: 0, wins: 0, best: null, close: null });
 if (!store.lv) { // scores saved before there were levels belong to the bottle
@@ -1473,6 +1483,7 @@ function start() {
   sim = fresh((Date.now() & 0xffff) + 1); paintMat(sim); mode = 'play'; acc = 0; saidFlags = {}; lastInput = performance.now();
   scoreline(); $('title').hidden = true; $('end').hidden = true;
   say('start', true, { n: st.trials });
+  track('trial_start', { task: cur, trial: st.trials });
 }
 function finish(s) {
   mode = 'end';
@@ -1487,6 +1498,7 @@ function finish(s) {
   lastResult = `${title()}: ` + (win ? `done in ${s.time.toFixed(1)}s on trial ${st.trials}.` : `trial ${st.trials}, ` + (cm ? `${cm} cm away.` : `${head.toLowerCase()}.`))
     + ` Humans: 100%. Best AI: ${m.ai}. Me: ${you}. ${location.href}`;
   $('copy').textContent = 'Copy result';
+  track('trial_end', { task: cur, result: s.over, seconds: +s.t.toFixed(1), closest_cm: cm ?? undefined, trial: st.trials });
   setTimeout(() => { if (mode === 'end') $('end').hidden = false; }, win ? 1400 : 1700);
 }
 
@@ -1545,7 +1557,7 @@ $('reset').onclick = () => {
   if (!armed) { armed = true; $('reset').textContent = 'Click again to erase every score'; return; }
   armed = false; for (const id in store.lv) store.lv[id] = blank(); delete store.daily; save(); scoreline(); $('reset').textContent = 'All scores erased';
 };
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText(lastResult); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed'; } };
+$('copy').onclick = async () => { track('share', { method: 'copy', task: cur }); try { await navigator.clipboard.writeText(lastResult); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed'; } };
 
 home(false);
 scoreline(); draw(sim); requestAnimationFrame(frame);
