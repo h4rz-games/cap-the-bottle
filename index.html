@@ -1465,7 +1465,7 @@ function blurb() {
 let armed = false;
 const row = (id, n, name, ai) => `<button class="tile" data-id="${id}"><span>${n}</span><span>${name}</span><span>100%</span><span>${ai}</span><span></span></button>`;
 $('tiles').innerHTML = Sim.LEVELS.map((id, i) => row(id, i + 1, LV[id].short, LV[id].ai)).join('') + row('daily', '', 'Daily bottle', LV.bottle.ai);
-for (const el of $('tiles').children) el.onclick = () => { if (mode !== 'title') return; cur = store.sel = el.dataset.id; save(); home(false); };
+for (const el of $('tiles').children) el.onclick = () => { if (mode !== 'title') return; cur = store.sel = el.dataset.id; save(); home(false); track('task_select', { task: cur }); };
 function home(paused) {
   mode = paused ? 'paused' : 'title'; for (const k in keys) keys[k] = 0;
   if (!paused) stage();
@@ -1552,10 +1552,12 @@ for (const el of document.querySelectorAll('.key')) {
 addEventListener('click', e => e.target.closest?.('button')?.blur());
 function toggleMute() { muted = !muted; $('mute').textContent = muted ? 'SOUND OFF' : 'SOUND ON'; }
 $('mute').onclick = toggleMute; $('menu').onclick = menu; $('start').onclick = go; $('again').onclick = start;
-$('restart').onclick = start; $('quit').onclick = $('toMenu').onclick = () => home(false);
+// Leaving a paused trial (restart or quit) is reported as abandoning it.
+const abandon = how => { if (mode === 'paused' && sim) track('trial_abandon', { task: cur, how, seconds: +sim.t.toFixed(1) }); };
+$('restart').onclick = () => { abandon('restart'); start(); }; $('quit').onclick = () => { abandon('quit'); home(false); }; $('toMenu').onclick = () => home(false);
 $('reset').onclick = () => {
   if (!armed) { armed = true; $('reset').textContent = 'Click again to erase every score'; return; }
-  armed = false; for (const id in store.lv) store.lv[id] = blank(); delete store.daily; save(); scoreline(); $('reset').textContent = 'All scores erased';
+  armed = false; for (const id in store.lv) store.lv[id] = blank(); delete store.daily; save(); scoreline(); $('reset').textContent = 'All scores erased'; track('scorecard_reset');
 };
 $('copy').onclick = async () => { track('share', { method: 'copy', task: cur }); try { await navigator.clipboard.writeText(lastResult); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed'; } };
 
