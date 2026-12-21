@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Cap the Bottle</title>
+<meta name="description" content="You are a robot arm. Six easy tasks that humans pass 100% of the time. You have 90 seconds.">
+<style>
+  :root{--ink:#0d1216;--paper:#f2ede3;--orange:#ff7a1f;--glass:#0d1216b3;--line:#ffffff26;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#120e0b;color:var(--paper);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hud{position:fixed;inset:0;pointer-events:none;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));text-shadow:0 1px 10px #000c}
+  .tl{position:absolute;left:16px;top:14px;font-family:var(--mono)}
+  .timer{font-size:40px;font-weight:700;letter-spacing:-1px;line-height:1}
+  .timer.low{color:#ff6b5e}
+  .trial{font-size:12px;opacity:.75;margin-top:4px;letter-spacing:.08em}
+  .tr{position:absolute;right:16px;top:14px;font-family:var(--mono);font-size:12px;text-align:right;line-height:1.7}
+  .tr b{font-size:15px}
+  .steps{position:absolute;left:16px;top:92px;font-size:13px;line-height:1.75;list-style:none;margin:0;padding:10px 12px;background:var(--glass);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);text-shadow:none}
+  .steps li{opacity:.55}
+  .steps li.now{opacity:1;font-weight:600}
+  .steps li.done{opacity:.8;text-decoration:line-through;text-decoration-color:#fff9}
+  .steps kbd,.menu kbd{font-family:var(--mono);font-size:12px;background:var(--paper);color:var(--ink);border-radius:4px;padding:1px 6px}
+  .sub{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:min(92vw,640px);text-align:center;font-size:17px;line-height:1.35;min-height:46px;text-shadow:none}
+  .sub span{background:#0d1216e6;color:#fff;padding:5px 10px;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .sub i{font-style:normal;color:#ffb38a;font-family:var(--mono);font-size:12px;letter-spacing:.06em;margin-right:6px}
+  .keys{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;text-shadow:none}
+  .keys .gap{width:22px}
+  .key{width:68px;height:76px;border-radius:12px;border:1px solid #ffffff40;background:#0d1216c4;box-shadow:0 5px 0 #000a,inset 0 1px 0 #ffffff2e;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:var(--mono);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;touch-action:none}
+  .key{position:relative}
+  .key i{position:absolute;left:7px;top:5px;font-style:normal;font-size:9px;letter-spacing:.06em;opacity:.55}
+  .key b{font-size:26px;line-height:1}
+  .key.wide{width:156px}
+  .key.wide b{font-size:16px;letter-spacing:.16em;line-height:26px}
+  .key small{font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+  .key.on{transform:translateY(4px);box-shadow:0 1px 0 #000a,0 0 26px #ff7a1f99;background:var(--orange);border-color:#ffc79c;color:#fff}
+  .key.on small{opacity:1}
+  .tools{position:absolute;right:16px;bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:8px;pointer-events:auto;text-shadow:none}
+  .mute{font-family:var(--mono);font-size:11px;background:#0d121699;border:1px solid #ffffff40;border-radius:6px;padding:5px 8px;color:var(--paper);cursor:pointer}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y;background:radial-gradient(ellipse at center,#0d121640,#0d1216d0);padding:20px}
+  .overlay[hidden]{display:none}
+  .miss{margin-top:22px;font-size:13px;color:#f2ede38a}
+  .miss b{display:block;font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
+  .vs{display:flex;gap:28px;margin-top:22px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:#f2ede38a;font-variant-numeric:tabular-nums}
+  .vs b{display:block;font-size:20px;color:var(--paper)}
+  .vs div:last-child b{color:var(--orange)}
+  .btn{font:600 16px system-ui,sans-serif;background:var(--orange);color:#fff;border:0;border-radius:10px;box-shadow:0 4px 0 #a8480a;padding:11px 20px;margin:12px 4px 0;cursor:pointer}
+  .btn.ghost{background:#ffffff1c;color:var(--paper);box-shadow:0 4px 0 #0009}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0009}
+  .link{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:6px;margin-top:2px}
+  .overlay.menu{justify-content:flex-start;align-items:stretch;padding:0;background:none}
+  .panel{width:580px;max-width:100%;overflow-y:auto;padding:44px 120px 24px 44px;text-align:left;background:linear-gradient(90deg,#0a0d10f5 0,#0a0d10eb 78%,#0a0d1000)}
+  .panel h1{font-size:54px;font-weight:800;line-height:.96;letter-spacing:-.035em;margin:0 0 14px;text-wrap:balance}
+  .panel p{margin:0;font-size:15px;line-height:1.5;color:#f2ede3c9}
+  .thead,.tile{display:grid;grid-template-columns:22px 1fr 62px 62px 86px;align-items:center;text-align:right;font-variant-numeric:tabular-nums}
+  .thead{font-size:12px;color:#f2ede38a;padding:0 10px 6px;margin-top:24px;border-bottom:1px solid var(--line)}
+  .thead span:first-child{grid-column:span 2;text-align:left}
+  .thead:has(+ .tiles[hidden]),.tiles[hidden]{display:none}
+  .tile{width:100%;font:500 15px system-ui,-apple-system,"Segoe UI",sans-serif;background:none;border:0;border-bottom:1px solid #ffffff14;color:#f2ede3c9;padding:8px 10px;cursor:pointer}
+  .tile span:first-child{text-align:left;color:#f2ede370}
+  .tile span:nth-child(2){text-align:left;color:var(--paper);font-weight:600}
+  .tile:hover{background:#ffffff0d}
+  .tile.sel{background:#ffffff17;box-shadow:inset 3px 0 0 var(--orange)}
+  .tile.sel span:first-child{color:var(--orange)}
+  .tile.won span:last-child{color:#6fe392}
+  .tile:focus-visible,.btn:focus-visible,.link:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+  .how{display:flex;align-items:center;gap:16px;margin-top:20px}
+  .how p{font-size:13px}
+  .caps{display:flex;gap:6px;flex:none}
+  .caps div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#f2ede3a6}
+  .caps kbd{display:block;min-width:30px;text-align:center;font-size:14px;font-weight:700;padding:5px 8px;border-radius:6px;box-shadow:0 3px 0 #8f8a80}
+  .go{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .go .btn{margin:0;font-size:17px;padding:13px 26px}
+  .go .btn.ghost{font-size:15px;padding:13px 16px}
+  .rec{display:flex;gap:16px;margin-left:8px;font-size:12px;color:#f2ede38a;font-variant-numeric:tabular-nums}
+  .rec b{display:block;font-size:16px;color:var(--paper)}
+  body:has(.menu:not([hidden])) .hud>:not(.tools){visibility:hidden}
+  body:has(.menu:not([hidden])) .tools{top:14px;bottom:auto}
+  .fine{font-size:11px;opacity:.6;margin-top:16px}
+  .panel .fine{font-size:12px;line-height:1.6;margin-top:22px}
+  .panel .link{padding:0;margin:0}
+  .err{position:fixed;inset:auto 16px 16px;background:#c62828;color:#fff;padding:10px;border-radius:8px;font-size:13px}
+  @media (max-width:640px){
+    .steps{top:126px;font-size:12px;line-height:1.6;padding:8px 10px;max-width:calc(100vw - 32px)}
+    .timer{font-size:32px}.tr{font-size:11px}
+    .key{width:60px;height:70px}.key.wide{width:108px}.keys{gap:8px}.keys .gap{width:10px}
+    .sub{font-size:15px;bottom:108px}.tools{bottom:auto;top:92px}
+    .fine{margin-top:10px}
+  }
+  @media (max-width:899px){
+    .panel{width:100%;padding:56px 18px 18px;background:#0a0d10d9}
+    .panel h1{font-size:36px}.panel p{font-size:14px}
+    .thead,.tile{grid-template-columns:20px 1fr 54px 54px 74px}.thead{margin-top:16px}.tile{font-size:14px;padding:8px 6px}.thead{padding:0 6px 6px}
+    #end{align-items:flex-end}#end .panel{padding-top:40px;background:linear-gradient(#0a0d1000,#0a0d10eb 40px)}
+    .how{flex-direction:column;align-items:flex-start;gap:8px;margin-top:14px}.go{margin-top:16px}.rec{margin-left:0}
+  }
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="tl"><div class="timer" id="timer">90.0</div><div class="trial" id="trial">TRIAL 1</div></div>
+  <div class="tr">HUMANS <b>100%</b><br>BEST AI <b id="ai">1.7%</b><br>YOU <b id="you">0 / 0</b></div>
+  <ol class="steps" id="steps"></ol>
+  <div class="sub" id="sub"></div>
+  <div class="keys" id="keys">
+    <div class="key" data-k="j1"><i>J1</i><b>A</b><small>shoulder</small></div>
+    <div class="key" data-k="j2"><i>J2</i><b>S</b><small>elbow</small></div>
+    <div class="key" data-k="j3"><i>J3</i><b>D</b><small>wrist</small></div>
+    <div class="gap"></div>
+    <div class="key wide" data-k="grip"><b>SPACE</b><small>grip</small></div>
+  </div>
+  <div class="tools"><button class="mute" id="menu">MENU</button><button class="mute" id="mute">SOUND ON</button></div>
+</div>
+
+<div class="overlay menu" id="title">
+  <div class="panel">
+    <h1 id="homeTitle">Cap the Bottle</h1>
+    <p id="homeBlurb"></p>
+    <div class="thead"><span>Task</span><span>Humans</span><span>Best AI</span><span>You</span></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="how">
+      <div class="caps"><div><kbd>A</kbd>shoulder</div><div><kbd>S</kbd>elbow</div><div><kbd>D</kbd>wrist</div><div><kbd>Space</kbd>grip</div></div>
+      <p>Hold a key and its joint moves. Let go and it springs back.</p>
+    </div>
+    <div class="go">
+      <button class="btn" id="start">Start trial</button>
+      <button class="btn ghost" id="restart" hidden>Restart</button>
+      <button class="btn ghost" id="quit" hidden>End trial</button>
+      <div class="rec"><div><b id="scBest">-</b>best time</div><div><b id="scClose">-</b>closest miss</div><div><b id="scRate">-</b>pass rate</div></div>
+    </div>
+    <div class="fine">Enter starts a trial. Esc opens this menu, R restarts, M mutes.<br>A fan game, not affiliated with the Six Easy Tasks authors.<br><button class="link" id="reset">Reset scorecard</button></div>
+  </div>
+</div>
+
+<div class="overlay menu" id="end" hidden>
+  <div class="panel">
+    <h1 id="endTitle"></h1>
+    <p id="endLine"></p>
+    <div id="endStat"></div>
+    <div class="go">
+      <button class="btn" id="again">Try again</button>
+      <button class="btn ghost" id="copy">Copy result</button>
+      <button class="btn ghost" id="toMenu">Menu</button>
+    </div>
+    <div class="fine">Enter or R tries again. Esc goes to the menu.</div>
+  </div>
+</div>
+
+<!-- Physics. No DOM in here, so a script can drive it without a browser. -->
+<script id="sim">
+var Sim = (function () {
+  'use strict';
+  const D = Math.PI / 180, G = 9.8;
+  const C = {
+    dt: 1 / 120, time: 90,
+    L1: 0.42, L2: 0.36, L3: 0.16, base: { x: 0, y: 0.25 },
+    // Each joint goes to `held` while its key is down and sags to `rest` when it's up. A task can move these limits.
+    joints: [
+      { rest: 40 * D, held: 150 * D, vmax: 1.5, acc: 7 },    // J1 shoulder
+      { rest: 75 * D, held: -125 * D, vmax: 2.1, acc: 3 },   // J2 elbow (rest is folded up, clear of the bench)
+      { rest: 45 * D, held: -75 * D, vmax: 3.2, acc: 18 }    // J3 wrist
+    ],
+    table: { x0: -0.95, x1: 0.98 },
+    bottle: { h: 0.24, r: 0.04, neckR: 0.016, neckY: 0.17, comH: 0.10 },
+    cap: { r: 0.022, half: 0.015 },
+    tipR: 0.028, grabR: 0.05,
+    softLanding: 0.5 // m/s. Touch the bottle top faster than this and it gets knocked.
+  };
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const angDiff = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function fk(a, wob) {
+    const t1 = a[0], t2 = t1 + a[1], t3 = t2 + a[2] + (wob || 0), b = C.base;
+    const E = { x: b.x + C.L1 * Math.cos(t1), y: b.y + C.L1 * Math.sin(t1) };
+    const W = { x: E.x + C.L2 * Math.cos(t2), y: E.y + C.L2 * Math.sin(t2) };
+    const T = { x: W.x + C.L3 * Math.cos(t3), y: W.y + C.L3 * Math.sin(t3) };
+    return { E, W, T, upper: t1, fore: t2, hand: t3 };
+  }
+  // Every task is laid out from the arm's own limit poses, so its intended move always has a solution.
+  const poseOf = (J, m) => J.map((j, i) => m[i] === 1 ? j.held : m[i] === 0 ? j.rest : m[i]); // 1 held, 0 rest, else an angle
+  const tipAt = (J, m) => fk(poseOf(J, m)).T;
+  function solve(a1, a3, f, lo, hi) { // the elbow angle where f(pose) crosses zero; f must rise with the angle
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (f(fk([a1, m, a3])) > 0) hi = m; else lo = m; }
+    return (lo + hi) / 2;
+  }
+
+  function rnd(s) { s.seed = (s.seed * 1664525 + 1013904223) >>> 0; return s.seed / 4294967296; }
+  function emit(s, type, cool) {
+    if (cool) { if (s.cool[type] !== undefined && s.t - s.cool[type] < cool) return; s.cool[type] = s.t; }
+    s.events.push(type);
+  }
+  function end(s, type) { if (s.over) return; s.over = type; if (type === 'win') s.time = s.t; emit(s, 'end:' + type); }
+
+  // A loose thing is on the table, in the gripper, or falling.
+  const thing = (x, y, more) => Object.assign({ mode: 'table', x, y, ang: 0, vx: 0, vy: 0, wang: 0, home: x }, more);
+  const letGo = (o, v) => { o.mode = 'free'; o.vx = v.x; o.vy = v.y; o.wang = 0; };
+  function fall(o, half, dt) {
+    o.vy -= G * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.ang += o.wang * dt;
+    if (o.y - half <= 0 && o.x > C.table.x0 && o.x < C.table.x1 && o.y > -0.02) { o.y = half; o.mode = 'table'; o.ang = 0; o.vx = o.vy = o.wang = 0; return 'landed'; }
+    return o.y < -0.6 ? 'gone' : null;
+  }
+  // Something dropped where the arm can't get back to it ends the trial instead of leaving the player stuck.
+  function settle(s, o) { emit(s, 'landed'); if (Math.abs(o.x - o.home) > 0.07) end(s, 'dropped'); }
+  const mid = (a, c) => ({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 });
+  const parts = p => [[p.W, 0.03], [mid(p.E, p.W), 0.026], [mid(p.W, p.T), 0.024], [p.E, 0.035]]; // the arm as circles
+
+  const LV = {};
+
+  // ---------- 1. bottle: carry the cap over and lower it gently
+  LV.bottle = {
+    joints: P => [{ rest: (P.rest1 || 40) * D }],
+    init(s) {
+      const J = s.J, B = s.B = Object.assign({}, C.bottle), hs = s.P.hs || 1;
+      B.h *= hs; B.neckY *= hs; B.comH *= hs;
+      // The bottle stands where the cap lands if the shoulder is released, the wrist is held and the elbow is lowered.
+      s.placeElbow = solve(J[0].rest, J[2].held, p => p.T.y - (B.h + C.cap.half + 0.003), -80 * D, -20 * D);
+      B.x = fk([J[0].rest, s.placeElbow, J[2].held]).T.x;
+      s.bottle = { x: B.x, v: 0, phi: 0, w: 0, down: false };
+      s.cap = thing(tipAt(J, [1, 0, 0]).x, C.cap.half);
+      s.seated = 0;
+    },
+    local(s, p) { // point in bottle coordinates: u across, v along the axis
+      const b = s.bottle, c = Math.cos(b.phi), sn = Math.sin(b.phi), dx = p.x - b.x, dy = p.y;
+      return { u: dx * c + dy * sn, v: -dx * sn + dy * c };
+    },
+    rAt(B, v) {
+      if (v < B.neckY) return B.r;
+      if (v < B.neckY + 0.035) return B.r + (B.neckR - B.r) * (v - B.neckY) / 0.035;
+      return B.neckR;
+    },
+    arm(s, X) {
+      const b = s.bottle, B = s.B, cap = s.cap, tipV = X.tipV, speed = X.speed;
+      if (!b.down) {
+        const holding = cap.mode === 'held';
+        const rc = holding ? C.cap.r : C.tipR * 0.8, half = holding ? C.cap.half : C.tipR;
+        const L = this.local(s, X.p.T);
+        const onTop = Math.abs(L.u) < B.neckR + rc && L.v - half < B.h + 0.002 && L.v > B.h - 0.02;
+        if (onTop) {
+          if (speed > C.softLanding) {
+            const dir = Math.abs(L.u) > 0.004 ? -Math.sign(L.u) : -Math.sign(tipV.x || 1);
+            b.w += dir * (1.5 + (speed - C.softLanding) * 9); b.v += tipV.x * 0.3;
+            emit(s, 'smash', 1);
+          } else if (holding) {
+            const aligned = Math.abs(L.u) < 0.02 && Math.abs(angDiff(cap.ang, b.phi)) < 22 * D && Math.abs(b.phi) < 10 * D;
+            if (aligned) { if (s.seated <= 0) emit(s, 'seated', 2); s.seated = 0.2; }
+            else { b.w += -Math.sign(L.u || 1) * 0.3; emit(s, 'offcenter', 2.5); }
+          }
+          X.revert();
+        }
+        const circles = parts(X.p);
+        if (!onTop) circles.push([X.p.T, rc]);
+        for (const [pt, r] of circles) {
+          const q = this.local(s, pt);
+          if (q.v <= 0 || q.v >= B.h) continue;
+          const pen = this.rAt(B, q.v) + r - Math.abs(q.u);
+          if (pen <= 0) continue;
+          const dir = -(Math.sign(q.u) || 1);
+          b.v += dir * pen * 25; b.x += dir * pen * 0.5; b.w += -dir * pen * 120 * (q.v / B.h);
+          emit(s, 'bump', 1.5);
+        }
+      }
+      s.seated = Math.max(0, s.seated - X.dt);
+    },
+    world(s, k, X) {
+      const dt = X.dt, b = s.bottle, B = s.B, cap = s.cap;
+      if (!b.down) {
+        b.x += b.v * dt; b.v *= Math.exp(-8 * dt);
+        const phiC = Math.atan(B.r / B.comH), kk = G / Math.hypot(B.r, B.comH), sg = Math.sign(b.phi), ab = Math.abs(b.phi);
+        if (ab < 0.003 && Math.abs(b.w) < 0.05) { b.phi = 0; b.w = 0; }
+        else {
+          b.w += (ab < phiC ? -sg * kk * Math.sin(phiC - ab) : sg * kk * Math.sin(ab - phiC)) * dt;
+          b.w *= Math.exp(-0.6 * dt);
+          const np = b.phi + b.w * dt;
+          if (sg !== 0 && Math.sign(np) !== sg) b.w *= 0.55; // rocking loses energy each time it claps down
+          b.phi = np;
+          if (ab > 5 * D) emit(s, 'wobble', 3);
+        }
+        if (Math.abs(b.phi) >= 88 * D) { b.phi = Math.sign(b.phi) * 90 * D; b.w = 0; b.down = true; end(s, 'bottle'); }
+        if (b.x > C.table.x1 - 0.03 || b.x < C.table.x0 + 0.03) { b.down = true; end(s, 'bottle'); }
+      }
+      const mouth = { x: b.x - Math.sin(b.phi) * (B.h + C.cap.half), y: Math.cos(b.phi) * (B.h + C.cap.half) };
+      const T = X.T, dCap = dist(T, cap);
+      if (cap.mode === 'table' || cap.mode === 'free') {
+        if (X.pressed && dCap < C.grabR) { cap.mode = 'held'; s.flags.grabbed = true; emit(s, 'grab'); }
+        else if (!s.over && cap.mode === 'table') {
+          if (dCap < C.grabR) s.flags.near = true;
+          if (k.grip && dCap < C.tipR + C.cap.r - 0.004) { // a closed gripper just shoves it
+            const dir = Math.sign(cap.x - T.x) || -1;
+            cap.x += dir * (C.tipR + C.cap.r - 0.004 - dCap + 0.002); emit(s, 'knock', 2);
+            if (cap.x < C.table.x0 || cap.x > C.table.x1) { cap.mode = 'free'; cap.vx = dir * 0.3; cap.vy = 0; }
+          }
+        }
+      }
+      if (cap.mode === 'held') {
+        cap.x = T.x; cap.y = T.y; cap.ang = angDiff(X.hand + Math.PI / 2, 0);
+        if (T.y > 0.2) s.flags.lifted = true;
+        if (s.a[0] < s.J[0].rest + 10 * D && s.flags.lifted) s.flags.swung = true;
+        if (s.flags.swung && s.a[2] < -60 * D) s.flags.level = true;
+        if (s.seated > 0) s.flags.seated = true;
+        if (!k.grip) { letGo(cap, s.tipV); emit(s, 'release'); }
+      } else if (cap.mode === 'free') {
+        cap.vy -= G * dt; cap.x += cap.vx * dt; cap.y += cap.vy * dt; cap.ang += cap.wang * dt;
+        const L = this.local(s, cap), bot = L.v - C.cap.half;
+        if (!b.down && Math.abs(L.u) < B.neckR + C.cap.r && bot <= B.h + 0.004 && bot > B.h - 0.03 && cap.vy <= 0.2) {
+          const ok = Math.abs(L.u) < 0.02 && Math.abs(angDiff(cap.ang, b.phi)) < 25 * D && Math.hypot(cap.vx, cap.vy) < 1.0 && Math.abs(b.phi) < 10 * D;
+          if (ok) { cap.mode = 'on'; end(s, 'win'); }
+          else {
+            const dir = Math.sign(L.u) || (rnd(s) < 0.5 ? -1 : 1);
+            cap.vx = dir * (0.35 + 0.4 * rnd(s)); cap.vy = 0.7; cap.wang = -dir * (4 + 6 * rnd(s)); cap.x += dir * 0.02;
+            b.w += -dir * 0.8; emit(s, 'bounce');
+          }
+        } else if (cap.y - C.cap.half <= 0 && cap.x > C.table.x0 && cap.x < C.table.x1 && cap.y > -0.02) {
+          cap.y = C.cap.half; cap.mode = 'table'; cap.ang = 0; cap.vx = cap.vy = cap.wang = 0; emit(s, 'landed');
+        }
+        if (cap.y < -0.6) end(s, 'capgone');
+      }
+      if (cap.mode === 'on') { cap.x = mouth.x; cap.y = mouth.y; cap.ang = b.phi; }
+      else if (!s.over) s.closest = Math.min(s.closest, dist(cap, mouth));
+    },
+    steps: s => [s.flags.near || s.flags.grabbed, s.flags.grabbed, s.flags.swung, s.flags.level, s.flags.seated, s.over === 'win']
+  };
+
+  // ---------- 2. container: the lid is latched. Lift slowly and the whole box comes too. A sharp jab pops it.
+  LV.container = {
+    joints: () => [null, { held: -116 * D }],
+    init(s) {
+      const k = tipAt(s.J, [0, 1, 0]); // elbow held: the gripper comes down on the knob
+      s.knobY = k.y; s.popV = 0.5;
+      s.box = { x: k.x, y: 0, w: 0.15, vy: 0, mode: 'table', drop: 0 }; // y is how far it is off the table
+      s.lid = thing(k.x, k.y, { mode: 'on' }); s.latched = true; s.stuck = false; s.lift = 0;
+    },
+    arm(s, X) {
+      const b = s.box, T = X.p.T;
+      if (s.stuck) { // gripping a latched lid: the box hangs from it
+        if (T.y - s.knobY < -0.002) { X.revert(); return; }
+        b.x = X.p.T.x; b.y = Math.max(0, X.p.T.y - s.knobY); s.lift = Math.max(s.lift, b.y);
+        if (b.y > 0.02) { s.flags.lifted = true; emit(s, 'dangle', 6); }
+        if (X.speed > s.popV) { s.stuck = s.latched = false; b.mode = 'free'; b.drop = b.y; b.vy = 0; s.flags.popped = true; emit(s, 'pop'); }
+        return;
+      }
+      if (b.mode !== 'table') return;
+      const top = s.knobY - 0.009, circles = parts(X.p); circles.push([T, C.tipR * 0.8]);
+      if (Math.abs(T.x - b.x) < b.w / 2 + 0.01 && T.y < s.knobY - 0.005 && s.tip.y >= top) { X.revert(); return; } // coming down on top of it
+      for (const [pt, r] of circles) {
+        if (pt.y > top) continue;
+        const pen = b.w / 2 + r - Math.abs(pt.x - b.x);
+        if (pen > 0) { b.x += (Math.sign(b.x - pt.x) || 1) * pen; emit(s, 'bump', 1.5); }
+      }
+      if (b.x > C.table.x1 - 0.02 || b.x < C.table.x0 + 0.02) { b.mode = 'gone'; end(s, 'knocked'); }
+    },
+    world(s, k, X) {
+      const dt = X.dt, b = s.box, lid = s.lid, T = X.T;
+      if (b.mode === 'free') {
+        b.vy -= G * dt; b.y += b.vy * dt;
+        if (b.y <= 0) { b.y = 0; b.mode = 'table'; if (b.drop > 0.032) { b.mode = 'spilt'; end(s, 'spill'); } else emit(s, 'thunk'); }
+      } else if (b.mode === 'gone' || b.mode === 'spilt') b.y = Math.max(-0.5, b.y - dt * (b.mode === 'gone' ? 1.5 : 0));
+      if (lid.mode === 'on') { lid.x = b.x; lid.y = b.y + s.knobY; }
+      if (lid.mode !== 'held') {
+        if (!s.over && dist(T, lid) < C.grabR) s.flags.near = true;
+        if (X.pressed && dist(T, lid) < C.grabR) { s.stuck = s.latched && lid.mode === 'on'; lid.mode = 'held'; s.flags.grabbed = true; emit(s, 'grab'); }
+      }
+      if (lid.mode === 'held') {
+        lid.x = T.x; lid.y = T.y;
+        if (!s.stuck && Math.abs(lid.x - b.x) > 0.16) s.flags.clear = true;
+        if (!k.grip) {
+          if (s.stuck) { s.stuck = false; lid.mode = 'on'; if (b.y > 0.001) { b.mode = 'free'; b.drop = b.y; b.vy = 0; } emit(s, 'release'); }
+          else { letGo(lid, s.tipV); emit(s, 'release'); }
+        }
+      } else if (lid.mode === 'free') {
+        const over = Math.abs(lid.x - b.x) < 0.12 && b.mode === 'table';
+        if (over && lid.y <= s.knobY && lid.vy <= 0) { lid.mode = 'on'; lid.vx = lid.vy = 0; emit(s, 'back'); } // back on the box, unlatched
+        else { const vy = lid.vy, r = fall(lid, 0.015, dt); if (r === 'landed') { emit(s, 'landed'); end(s, vy < -1.6 ? 'clatter' : 'win'); } else if (r === 'gone') end(s, 'lost'); } // it has to be put down, not dropped
+      }
+    },
+    steps: s => [s.flags.near || s.flags.grabbed, s.flags.grabbed, s.flags.popped, s.flags.clear, s.over === 'win']
+  };
+
+  // ---------- 3. padlock: it hangs and swings. The key goes up into it as the elbow is eased off.
+  LV.padlock = {
+    joints: () => [null, { held: -100 * D }, { held: 0 }],
+    init(s) {
+      const J = s.J, kl = 0.075;
+      s.key = thing(tipAt(J, [1, 0, 0]).x, 0.008, { len: kl, d: 0 });
+      const p = fk([J[0].rest, -J[0].rest, J[2].held]), tip = { x: p.T.x + kl * Math.cos(p.hand + 90 * D), y: p.T.y + kl * Math.sin(p.hand + 90 * D) };
+      s.lock = { px: tip.x, py: tip.y - 0.015 + 0.135, L: 0.135, th: 0.3, w: 0, off: false, open: false }; // keyhole 1.5 cm below where the key tip tops out
+      s.ins = 0;
+    },
+    tip(s, p) { const b = p.hand + s.key.d; return { x: p.T.x + s.key.len * Math.cos(b), y: p.T.y + s.key.len * Math.sin(b), b }; },
+    arm(s, X) {
+      const lk = s.lock, holding = s.key.mode === 'held', K = holding ? this.tip(s, X.p) : null;
+      if (holding && K.y < 0.004) { X.revert(); return; }
+      if (lk.off || lk.open) return;
+      const sn = Math.sin(lk.th), cs = Math.cos(lk.th), H = { x: lk.px + lk.L * sn, y: lk.py - lk.L * cs };
+      const pt = holding ? K : X.p.T, pad = holding ? 0 : C.tipR, rx = pt.x - H.x, ry = pt.y - H.y;
+      const dep = -rx * sn + ry * cs, lat = rx * cs + ry * sn; // into the lock, and across it
+      if (holding) s.closest = Math.min(s.closest, Math.hypot(rx, ry));
+      if (dep > -pad && dep < 0.075 + pad && Math.abs(lat) < 0.035 + pad) {
+        // The key only goes in through the keyhole: square on, lined up, slowly, from underneath.
+        const ok = holding && (s.ins > 0 || dep < 0.015) && Math.abs(lat) < 0.009 && Math.abs(angDiff(K.b, lk.th + 90 * D)) < 14 * D && X.speed < 0.6;
+        if (ok) { s.ins = Math.max(dep, 0.001); s.flags.ins = true; lk.w *= 0.8; if (dep >= 0.028) { lk.open = true; end(s, 'win'); } }
+        else {
+          const away = -(Math.sign(lat) || 1), kick = 1 + X.speed * 1.5; // anything else shoves it aside and sets it swinging
+          if (lk.w * away < kick) lk.w = away * kick;
+          s.ins = 0;
+          if (holding && X.speed > 0.6) { emit(s, 'clang'); letGo(s.key, { x: -0.3 * away, y: 0 }); } // a hard knock and the key is gone
+          else emit(s, 'clunk', 1.2);
+          X.revert();
+        }
+      } else s.ins = 0;
+    },
+    world(s, k, X) {
+      const dt = X.dt, lk = s.lock, key = s.key, T = X.T;
+      if (!lk.off) {
+        if (s.thump) lk.w += (rnd(s) < 0.5 ? -1 : 1) * 1.4;
+        if (!lk.open) { lk.w += (-(G / 0.1) * Math.sin(lk.th) - 0.3 * lk.w) * dt; lk.th += lk.w * dt; }
+        if (Math.abs(lk.th) > 80 * D) { lk.off = true; lk.y = 0; lk.vy = 0; end(s, 'lockoff'); }
+      } else { lk.vy -= G * dt; lk.y = Math.max(-1, lk.y + lk.vy * dt); }
+      if (key.mode !== 'held') {
+        if (!s.over && dist(T, key) < C.grabR) s.flags.near = true;
+        if (X.pressed && dist(T, key) < C.grabR) { key.mode = 'held'; key.d = key.ang - X.hand; s.flags.grabbed = true; emit(s, 'grab'); }
+      }
+      if (key.mode === 'held') {
+        key.x = T.x; key.y = T.y; key.ang = X.hand + key.d;
+        if (T.y > 0.2) s.flags.lifted = true;
+        if (s.flags.lifted && s.a[0] < s.J[0].rest + 10 * D) s.flags.swung = true;
+        if (s.flags.swung && s.a[1] < -80 * D) s.flags.tucked = true;
+        if (s.flags.tucked && s.a[2] < 12 * D) s.flags.pointed = true;
+        if (!k.grip && !lk.open) { letGo(key, s.tipV); emit(s, 'release'); }
+      } else if (key.mode === 'free') { const r = fall(key, 0.008, dt); if (r === 'landed') settle(s, key); else if (r === 'gone') end(s, 'lost'); }
+    },
+    steps: s => [s.flags.near || s.flags.grabbed, s.flags.grabbed, s.flags.swung, s.flags.tucked, s.flags.pointed, s.over === 'win']
+  };
+
+  // ---------- 4. envelope: the letter hangs from the gripper and swings. Lower it into the slot once it is still.
+  LV.envelope = {
+    init(s) {
+      const J = s.J, lp = 0.15, he = 0.19;
+      s.paper = thing(tipAt(J, [1, 0, 0]).x, 0.004, { th: 90 * D, w: 0, len: lp, in: false, by: 1, bx: 0 }); // x,y is the pinched end
+      const a2 = solve(J[0].rest, J[2].rest, p => p.T.y - (he + lp - 0.012), -80 * D, 20 * D);
+      s.env = { x: fk([J[0].rest, a2, J[2].rest]).T.x, h: he, half: 0.013, down: false }; s.crumples = 0;
+    },
+    arm(s, X) {
+      const pp = s.paper, e = s.env, T = X.p.T, lp = pp.len, dt = X.dt;
+      if (pp.mode === 'held') {
+        const ax = clamp((X.tipV.x - s.tipV.x) / dt, -30, 30), ay = clamp((X.tipV.y - s.tipV.y) / dt, -30, 30);
+        pp.w += (-(G + ay) / lp * Math.sin(pp.th) - ax / lp * Math.cos(pp.th) - 0.4 * pp.w) * dt; pp.th += pp.w * dt;
+        if (T.y - lp * Math.cos(pp.th) < 0.004) { pp.th = (Math.sign(pp.th) || 1) * Math.acos(clamp((T.y - 0.004) / lp, -1, 1)); pp.w = 0; } // the table holds the free end up
+        let bx = T.x + lp * Math.sin(pp.th), by = T.y - lp * Math.cos(pp.th);
+        if (!e.down) {
+          if (pp.in) {
+            const lim = d => Math.asin(clamp((e.x + d * e.half - T.x) / lp, -1, 1));
+            if (bx > e.x + e.half) { pp.th = lim(1); pp.w *= 0.5; } else if (bx < e.x - e.half) { pp.th = lim(-1); pp.w *= 0.5; }
+            if (by > e.h + 0.004) pp.in = false; else if (by < 0.03) X.revert();
+            if (Math.abs(T.x - e.x) > 0.08) { e.down = true; end(s, 'knocked'); }
+          } else if (by < e.h && Math.abs(bx - e.x) < 0.045) {
+            if (pp.by >= e.h && Math.abs(bx - e.x) < e.half) { pp.in = true; s.flags.in = true; emit(s, 'in'); }
+            else if (pp.by >= e.h) { // caught the rim: three of those and the letter is ruined
+              if (s.cool.crumple === undefined || s.t - s.cool.crumple > 0.6) { s.cool.crumple = s.t; s.events.push('crumple'); if (++s.crumples >= 3) end(s, 'crumpled'); }
+              pp.w = -pp.w * 0.4; if (X.speed > 0.7) { e.down = true; end(s, 'knocked'); } X.revert(); by = e.h;
+            }
+            else { pp.th = Math.asin(clamp((e.x + Math.sign(pp.bx - e.x || 1) * 0.046 - T.x) / lp, -1, 1)); pp.w = -pp.w * 0.3; } // brushing the side
+          }
+          s.closest = Math.min(s.closest, Math.hypot(bx - e.x, Math.max(0, by - e.h)));
+        }
+        pp.bx = T.x + lp * Math.sin(pp.th); pp.by = Math.max(by, T.y - lp * Math.cos(pp.th));
+      }
+      if (e.down) return;
+      const circles = parts(X.p); if (!pp.in) circles.push([X.p.T, C.tipR * 0.8]);
+      for (const [pt, r] of circles) if (Math.abs(pt.x - e.x) < 0.02 + r && pt.y < e.h + r) {
+        if (X.speed > 0.25) { e.down = true; end(s, 'knocked'); } else { emit(s, 'bump', 1.5); X.revert(); }
+        break;
+      }
+    },
+    world(s, k, X) {
+      const dt = X.dt, pp = s.paper, e = s.env, T = X.T;
+      if (pp.mode === 'table') {
+        if (!s.over && dist(T, pp) < C.grabR) s.flags.near = true;
+        if (X.pressed && dist(T, pp) < C.grabR) { pp.mode = 'held'; pp.th = 90 * D; pp.w = 0; pp.by = 1; s.flags.grabbed = true; emit(s, 'grab'); }
+      }
+      if (pp.mode === 'held') {
+        pp.x = T.x; pp.y = T.y;
+        if (T.y > 0.3) s.flags.lifted = true;
+        if (s.flags.lifted && s.a[0] < s.J[0].rest + 10 * D) s.flags.swung = true;
+        if (s.flags.swung && Math.abs(pp.th) < 6 * D && Math.abs(pp.w) < 0.6) s.flags.still = true;
+        else if (s.flags.swung && Math.abs(pp.th) > 20 * D) emit(s, 'swing', 5);
+        if (!k.grip) {
+          if (pp.in && e.h - pp.by >= 0.02) { pp.mode = 'posted'; end(s, 'win'); }
+          else { pp.in = false; letGo(pp, { x: s.tipV.x * 0.3, y: 0 }); emit(s, 'release'); }
+        }
+      } else if (pp.mode === 'free') {
+        pp.th += (90 * D - pp.th) * 3 * dt; pp.vy = Math.max(pp.vy, -0.9);
+        const r = fall(pp, 0.004, dt); if (r === 'landed') { pp.th = 90 * D; settle(s, pp); } else if (r === 'gone') end(s, 'lost');
+      } else if (pp.mode === 'posted') pp.y = Math.max(pp.len + 0.012, pp.y - 0.5 * dt);
+    },
+    steps: s => [s.flags.near || s.flags.grabbed, s.flags.grabbed, s.flags.swung, s.flags.still || s.flags.in, s.flags.in, s.over === 'win']
+  };
+
+  // ---------- 5. zip-lock bag: peel the lip up with quick taps of the wrist. Pull too fast and it tears.
+  LV.ziplock = {
+    joints: () => [{ rest: 15 * D }, { held: -74 * D }, { rest: 59 * D, held: 119 * D, acc: 10 }],
+    init(s) {
+      const lip = tipAt(s.J, [0, 1, 0]);
+      s.bag = { x0: lip.x - 0.012, x1: lip.x + 0.2, lipX: lip.x, lipY: 0.018, peel: 0, y0: 0, need: 0.1, open: false, held: false, torn: false };
+      s.pen = thing(lip.x + 0.05, 0.012, { mode: 'in', d: 0 }); s.tearV = 0.25;
+    },
+    arm(s, X) {
+      const g = s.bag;
+      if (!g.held) return;
+      g.peel = Math.max(g.peel, X.p.T.y - g.y0);
+      if (X.speed > s.tearV) { g.torn = true; g.held = false; end(s, 'torn'); }
+      else if (g.peel >= g.need) { g.open = true; g.held = false; s.flags.open = true; emit(s, 'open'); }
+    },
+    world(s, k, X) {
+      const dt = X.dt, g = s.bag, pen = s.pen, T = X.T, lip = { x: g.lipX, y: g.lipY };
+      const nearPen = Math.abs(T.x - pen.x) < 0.07 && Math.abs(T.y - pen.y) < 0.07;
+      if (!g.open) {
+        if (!s.over && dist(T, lip) < C.grabR) s.flags.near = true;
+        if (X.pressed && dist(T, lip) < C.grabR) { g.held = true; g.y0 = T.y - g.peel; s.flags.grabbed = true; emit(s, 'pinch'); }
+        else if (X.pressed && nearPen) emit(s, 'sealed', 3);
+        if (g.held && !k.grip) { g.held = false; emit(s, 'unpinch', 3); }
+      } else if (pen.mode !== 'held' && X.pressed && nearPen) { pen.mode = 'held'; pen.d = pen.ang - X.hand; s.flags.pen = true; emit(s, 'grab'); }
+      if (pen.mode === 'held') {
+        pen.x = T.x; pen.y = T.y; pen.ang = X.hand + pen.d;
+        if (pen.x < g.x0 - 0.03 || pen.x > g.x1 + 0.03) s.flags.clear = true;
+        if (!k.grip) { letGo(pen, s.tipV); emit(s, 'release'); }
+      } else if (pen.mode === 'free') {
+        if (pen.x > g.x0 && pen.x < g.x1 && pen.y <= 0.02 && pen.vy <= 0) { pen.mode = 'onbag'; pen.y = 0.02; pen.ang = 0; pen.vx = pen.vy = 0; emit(s, 'onbag'); }
+        else { const r = fall(pen, 0.006, dt); if (r === 'landed') { emit(s, 'landed'); end(s, 'win'); } else if (r === 'gone') end(s, 'lost'); }
+      }
+    },
+    steps: s => [s.flags.near || s.flags.grabbed, s.flags.grabbed, s.flags.open, s.flags.pen, s.flags.clear, s.over === 'win']
+  };
+
+  // ---------- 6. backpack: drag the zip up the slope without jamming it, then fetch the notebook and drop it in.
+  LV.backpack = {
+    joints: () => [null, { held: -128.5 * D }],
+    init(s) {
+      const J = s.J, p = fk(poseOf(J, [0, 1, 0])), E = p.E, r = dist(E, p.T), f0 = Math.atan2(p.T.y - E.y, p.T.x - E.x);
+      // The zip follows the arc the gripper makes as the elbow eases off, so the slider sits just under the fingers all the way.
+      s.zip = { E, r: r + 0.022, f0, f1: f0 + 30 * D, f: f0, open: false, held: false, jamV: 0.45 };
+      s.nb = thing(tipAt(J, [1, 0, 0]).x, 0.008, { len: 0.18, d: 0 });
+    },
+    slider: z => ({ x: z.E.x + z.r * Math.cos(z.f), y: z.E.y + z.r * Math.sin(z.f) }),
+    arm(s, X) {
+      const z = s.zip, T = X.p.T, nb = s.nb, fT = Math.atan2(T.y - z.E.y, T.x - z.E.x);
+      if (nb.mode === 'held') { const b = X.p.hand + nb.d; if (T.y + nb.len * Math.sin(b) < 0.004) { X.revert(); return; } }
+      if (fT > z.f0 - 4 * D && fT < z.f1 + 10 * D && dist(z.E, T) > z.r - 0.008) { emit(s, 'bump', 1.5); X.revert(); return; } // the pack is solid
+      if (!z.held) return;
+      const nf = clamp(fT, z.f0, z.f1), v = Math.abs(nf - z.f) * z.r / X.dt;
+      if (v > z.jamV) { z.held = false; emit(s, 'jam'); return; }
+      z.f = nf;
+      if (dist(T, this.slider(z)) > 0.048) { z.held = false; emit(s, 'slip'); }
+      else if (z.f >= z.f1 - 0.5 * D) { z.f = z.f1; z.open = true; z.held = false; s.flags.open = true; emit(s, 'open'); }
+    },
+    world(s, k, X) {
+      const dt = X.dt, z = s.zip, nb = s.nb, T = X.T, sl = this.slider(z);
+      if (!z.open) {
+        if (!s.over && dist(T, sl) < C.grabR) s.flags.near = true;
+        if (X.pressed && dist(T, sl) < C.grabR) { z.held = true; s.flags.grabbed = true; emit(s, 'pinch'); }
+        if (z.held && !k.grip) { z.held = false; emit(s, 'unpinch', 3); }
+      }
+      if (nb.mode === 'table' && X.pressed && !z.held && dist(T, nb) < C.grabR) {
+        nb.mode = 'held'; nb.d = nb.ang - X.hand; s.flags.fetched = true; emit(s, z.open ? 'grab' : 'early');
+      }
+      if (nb.mode === 'held') {
+        const b = X.hand + nb.d, c = { x: T.x + nb.len / 2 * Math.cos(b), y: T.y + nb.len / 2 * Math.sin(b) };
+        nb.x = T.x; nb.y = T.y; nb.ang = b;
+        const fc = Math.atan2(c.y - z.E.y, c.x - z.E.x), gap = z.r - dist(z.E, c);
+        const over = z.open && fc > z.f0 + 2 * D && fc < z.f - 2 * D && gap > -0.01 && gap < 0.12;
+        if (over) s.flags.over = true;
+        if (!k.grip) {
+          if (over) { nb.mode = 'in'; end(s, 'win'); }
+          else { letGo(nb, s.tipV); emit(s, fc > z.f0 - 6 * D && fc < z.f1 + 10 * D && gap < 0.3 ? (z.open ? 'missed' : 'shut') : 'release'); }
+        }
+      } else if (nb.mode === 'free') { const r = fall(nb, 0.008, dt); if (r === 'landed') settle(s, nb); else if (r === 'gone') end(s, 'lost'); }
+      else if (nb.mode === 'in') { nb.y = Math.max(0.03, nb.y - 0.4 * dt); }
+    },
+    steps: s => [s.flags.near || s.flags.grabbed, s.flags.grabbed, s.flags.open, s.flags.fetched && s.flags.open, s.flags.over, s.over === 'win']
+  };
+
+  const LEVELS = ['bottle', 'envelope', 'padlock', 'backpack', 'container', 'ziplock']; // the benchmark's own order
+  for (const id of LEVELS) LV[id].id = id;
+
+  // The daily bottle: the same for everyone on a given day. The spot, the height and how loose the wrist is all change.
+  function daily(day) {
+    let x = (day * 2654435761) >>> 0; const r = () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; };
+    r(); return { daily: day, rest1: Math.round(30 + r() * 20), hs: Math.round((0.85 + r() * 0.3) * 100) / 100, wob: Math.round((0.5 + r() * 1.1) * 10) / 10 };
+  }
+
+  function init(seed, level, P) {
+    const L = LV[level] || LV.bottle;
+    const s = {
+      level: L.id, L, P: P || {}, t: 0, w: [0, 0, 0], wob: 0, wobV: 0, foreV: 0,
+      prevGrip: false, grip: false, over: null, overFor: 0, time: null, thump: false,
+      events: [], cool: {}, flags: {}, closest: Infinity, seed: seed || 1
+    };
+    s.J = C.joints.map((j, i) => Object.assign({}, j, L.joints && L.joints(s.P)[i]));
+    s.a = s.J.map(j => j.rest);
+    s.pose = fk(s.a, 0); s.tip = s.pose.T; s.tipV = { x: 0, y: 0 };
+    L.init(s);
+    return s;
+  }
+
+  function step(s, k) {
+    const dt = C.dt, L = s.L, J = s.J;
+    if (s.over) { k = { j1: 0, j2: 0, j3: 0, grip: s.grip }; s.overFor += dt; } else s.t += dt;
+    const X = { dt, p: s.pose, tipV: s.tipV, speed: 0, revert() {} };
+
+    if (!s.over) {
+      const prevA = s.a.slice(), prevWob = s.wob, held = [k.j1, k.j2, k.j3];
+      for (let i = 0; i < 3; i++) {
+        const j = J[i], target = held[i] ? j.held : j.rest, vm = j.vmax * (held[i] ? 1 : 0.8);
+        const vdes = clamp((target - s.a[i]) * 7, -vm, vm);
+        s.w[i] += clamp(vdes - s.w[i], -j.acc * dt, j.acc * dt);
+        s.a[i] += s.w[i] * dt;
+        const lo = Math.min(j.rest, j.held) - 2 * D, hi = Math.max(j.rest, j.held) + 2 * D;
+        if (s.a[i] < lo) { s.a[i] = lo; if (s.w[i] < 0) s.w[i] *= -0.3; }
+        if (s.a[i] > hi) { s.a[i] = hi; if (s.w[i] > 0) s.w[i] *= -0.3; }
+      }
+      // The hand is loose: it lags and rings whenever the forearm speeds up or stops.
+      const foreV = s.w[0] + s.w[1], foreAcc = (foreV - s.foreV) / dt; s.foreV = foreV;
+      s.wobV += (-190 * s.wob - 3.3 * s.wobV - 0.6 * (s.P.wob || 1) * foreAcc) * dt;
+      s.wob += s.wobV * dt;
+
+      X.p = fk(s.a, s.wob);
+      X.tipV = { x: (X.p.T.x - s.tip.x) / dt, y: (X.p.T.y - s.tip.y) / dt };
+      X.speed = Math.hypot(X.tipV.x, X.tipV.y);
+      X.revert = () => {
+        s.a = prevA; s.wob = prevWob; s.w = s.w.map(x => -0.25 * x); s.wobV *= -0.3; s.foreV = s.w[0] + s.w[1];
+        X.p = fk(s.a, s.wob); X.tipV = { x: 0, y: 0 };
+      };
+      if (X.p.E.y < 0.03 || X.p.W.y < 0.03 || X.p.T.y < C.tipR) { if (X.speed > 0.4) { emit(s, 'table', 1.5); s.thump = true; } X.revert(); }
+      L.arm(s, X);
+      s.tipV = X.tipV; s.tip = X.p.T; s.pose = X.p;
+    }
+
+    X.T = s.pose.T; X.hand = s.pose.hand; X.pressed = !s.over && !!k.grip && !s.prevGrip;
+    if (!s.over) s.grip = !!k.grip;
+    L.world(s, k, X); s.thump = false;
+
+    if (!s.over && s.t >= C.time) end(s, 'time');
+    s.prevGrip = !!k.grip;
+  }
+
+  return { C, D, fk, init, step, daily, LEVELS };
+})();
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const C = Sim.C, $ = id => document.getElementById(id);
+const store = (() => { try { return JSON.parse(localStorage.getItem('cap-the-bottle')) || {}; } catch { return {}; } })();
+const blank = () => ({ trials: 0, wins: 0, best: null, close: null });
+if (!store.lv) { // scores saved before there were levels belong to the bottle
+  store.lv = { bottle: { trials: store.trials || 0, wins: store.wins || 0, best: store.best ?? null, close: store.close ?? null } };
+  for (const k of ['trials', 'wins', 'best', 'close']) delete store[k];
+}
+for (const id of Sim.LEVELS) store.lv[id] ??= blank();
+const save = () => { try { localStorage.setItem('cap-the-bottle', JSON.stringify(store)); } catch {} };
+
+// ---------- scene
+const pin = new URLSearchParams(location.search).get('q'); // ?q=0 full quality, 1 lighter, 2 plain
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x120e0b); scene.fog = new THREE.FogExp2(0x2b1e14, 0.07);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
+const FLOOR = -0.8, WALL = -2.6, TOP = -0.004;
+
+// Every surface texture is painted on a canvas at load, so the game stays one file.
+let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+function tex(w, h, paint, o = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  if (o.rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(o.rep[0], o.rep[1]); }
+  t.anisotropy = 8; return t;
+}
+const grit = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { const v = R() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } };
+const blots = (g, w, h, n, rgb, a, rmax) => {
+  for (let i = 0; i < n; i++) {
+    const x = R() * w, y = R() * h, r = rmax * (0.3 + R()), al = a * R();
+    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { // wrapped, so the texture tiles
+      const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+      gr.addColorStop(0, `rgba(${rgb},${al})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r);
+    }
+  }
+};
+const MONO = 'ui-monospace,Menlo,Consolas,monospace';
+
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+const phys = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, ...o });
+const glow = (color, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), fog: false });
+const add = (geo, m, x = 0, y = 0, z = 0, parent = scene) => {
+  const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
+};
+const rb = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2) * 0.99);
+const V2 = pts => pts.map(([r, y]) => new THREE.Vector2(r, y));
+const UP = new THREE.Vector3(0, 1, 0);
+function rod(a, b, r, m, parent = scene, r2 = r) {
+  const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), len = d.length();
+  const mesh = add(new THREE.CylinderGeometry(r2, r, len, 12), m, 0, 0, 0, parent);
+  mesh.position.copy(A).addScaledVector(d, 0.5); mesh.quaternion.setFromUnitVectors(UP, d.normalize()); return mesh;
+}
+
+const shell = phys(0xe9e6df, { roughness: 0.36, clearcoat: 0.7, clearcoatRoughness: 0.25 });
+const orange = phys(0xf2600c, { roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+const darkMetal = std(0x23282e, { roughness: 0.38, metalness: 0.85 });
+const steel = std(0xb9bec4, { roughness: 0.3, metalness: 1 });
+const rubber = std(0x15171a, { roughness: 0.9 });
+const plastic = std(0x1a1c1f, { roughness: 0.5 });
+const powder = std(0x1d2024, { roughness: 0.5, metalness: 0.5 });
+
+// reflections: a tiny stand-in room with a warm window and a cool fill
+{
+  const env = new THREE.Scene(); env.background = new THREE.Color(0x15110e);
+  const panel = (c, k, x, y, z, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
+  panel(0xffc27a, 14, -6, 4, -7, 5, 5); panel(0xffd9a8, 5, 5, 3, -8, 4, 5); panel(0x9bb7e0, 1.6, 4, 3, 8, 10, 6);
+  panel(0xffe2b8, 3, 0, 9, 0, 6, 6); panel(0x4a3626, 1, 0, -6, 0, 30, 30);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.03).texture; pm.dispose();
+  scene.environmentIntensity = 0.75;
+}
+
+// ---- light: low sun through the windows, cool fill from the room
+const SUN = new THREE.Vector3(-4.2, 4.3, -5.6), AIM = new THREE.Vector3(0.15, 0, 0), SUNDIR = AIM.clone().sub(SUN).normalize();
+const key = new THREE.SpotLight(0xffb46e, 300, 0, 0.36, 0.3, 2);
+key.position.copy(SUN); key.target.position.copy(AIM); scene.add(key, key.target);
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 4; key.shadow.camera.far = 13;
+key.shadow.bias = -0.0005; key.shadow.normalBias = 0.012; key.shadow.radius = 2.5;
+key.map = tex(512, 512, (g, w) => { // window panes, so the light lands in squares
+  g.fillStyle = '#5a5a5a'; g.fillRect(0, 0, w, w); const s = w / 7;
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const v = 200 + R() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(i * s + 5, j * s + 5, s - 10, s - 10); }
+});
+scene.add(new THREE.HemisphereLight(0x8ea5c4, 0x4a3524, 0.5));
+const fill = new THREE.DirectionalLight(0x9fb9e6, 0.9); fill.position.set(1.2, 1.6, 4); scene.add(fill);
+
+// ---- room
+const floorMap = tex(1024, 1024, (g, w, h) => { g.fillStyle = '#5d5952'; g.fillRect(0, 0, w, h); blots(g, w, h, 90, '30,26,22', 0.35, 220); blots(g, w, h, 60, '160,150,135', 0.18, 160); grit(g, w, h, 30000, 0.06); }, { rep: [5, 4] });
+const floorRough = tex(512, 512, (g, w, h) => { g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, w, h); blots(g, w, h, 70, '40,40,40', 0.7, 130); blots(g, w, h, 50, '230,230,230', 0.5, 110); }, { rep: [5, 4], data: true });
+const floor = add(new THREE.PlaneGeometry(20, 16), std(0xffffff, { map: floorMap, roughnessMap: floorRough, roughness: 0.85 }), 0, FLOOR, 3);
+floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
+
+const brick = bump => (g, w, h) => {
+  g.fillStyle = bump ? '#505050' : '#5b5148'; g.fillRect(0, 0, w, h);
+  const bh = h / 16, bw = w / 6;
+  for (let r = 0; r < 16; r++) for (let c = -1; c < 6; c++) {
+    if (bump) { const v = 150 + R() * 70 | 0; g.fillStyle = `rgb(${v},${v},${v})`; } else g.fillStyle = `hsl(${10 + R() * 14},${30 + R() * 22}%,${22 + R() * 16}%)`;
+    g.fillRect(c * bw + (r % 2 ? bw / 2 : 0) + 3, r * bh + 3, bw - 6, bh - 6);
+  }
+  if (!bump) { blots(g, w, h, 40, '20,14,10', 0.45, 200); blots(g, w, h, 25, '215,205,190', 0.16, 140); }
+  grit(g, w, h, 20000, bump ? 0.12 : 0.07);
+};
+const wall = add(new THREE.PlaneGeometry(20, 4.6), std(0xffffff, { map: tex(1024, 1024, brick(false), { rep: [13.3, 3.07] }), bumpMap: tex(1024, 1024, brick(true), { rep: [13.3, 3.07], data: true }), bumpScale: 3, roughness: 0.92 }), 0, FLOOR + 2.3, WALL);
+wall.castShadow = false;
+
+const skyTex = tex(256, 512, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#b9c9e0'); gr.addColorStop(0.5, '#ffe3b0'); gr.addColorStop(0.8, '#ffb866'); gr.addColorStop(1, '#f08a3c');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,45,35,.55)';
+  for (let x = 0; x < w;) { const bw = 18 + R() * 40, bh = 40 + R() * 110; g.fillRect(x, h - bh, bw, bh); x += bw + R() * 6; }
+  blots(g, w, h, 30, '255,255,255', 0.25, 60); grit(g, w, h, 4000, 0.05);
+});
+const rayTex = tex(256, 256, (g, w, h) => {
+  for (let y = 0; y < h; y += 4) {
+    const a = (0.25 + 0.75 * R()) * Math.sin(Math.PI * y / h) ** 1.5, gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.7, `rgba(255,255,255,${a * 0.25})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, y, w, 4);
+  }
+});
+const rays = [];
+function shaft(start, len, width, op) { // a sheet of lit dust along the sun's direction, turned to face the camera
+  const mid = start.clone().addScaledVector(SUNDIR, len / 2), toCam = new THREE.Vector3(0.3, 0.6, 2.6).sub(mid).normalize();
+  const N = toCam.addScaledVector(SUNDIR, -toCam.dot(SUNDIR)).normalize(), V = new THREE.Vector3().crossVectors(N, SUNDIR);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(len, width), new THREE.MeshBasicMaterial({ map: rayTex, color: 0xffb46a, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.position.copy(mid); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(SUNDIR, V, N)); m.userData.op = op; scene.add(m); rays.push(m);
+}
+const frameMat = std(0x1b1815, { roughness: 0.5, metalness: 0.6 });
+function windowAt(cx, w = 1.25, y0 = 0.42, y1 = 2.9) {
+  const h = y1 - y0, cy = (y0 + y1) / 2, z = WALL + 0.02;
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: skyTex, color: new THREE.Color(1.9, 1.65, 1.35), fog: false })); pane.position.set(cx, cy, z); scene.add(pane);
+  for (let i = 0; i <= 3; i++) add(new THREE.BoxGeometry(i % 3 ? 0.03 : 0.07, h + 0.07, i % 3 ? 0.04 : 0.14), frameMat, cx - w / 2 + i * w / 3, cy, z + 0.02).castShadow = false;
+  for (let j = 0; j <= 5; j++) add(new THREE.BoxGeometry(w + 0.07, j % 5 ? 0.03 : 0.07, j % 5 ? 0.04 : 0.14), frameMat, cx, y0 + j * h / 5, z + 0.02).castShadow = false;
+  add(rb(w + 0.3, 0.06, 0.22), std(0x8a8279, { roughness: 0.8 }), cx, y0 - 0.06, z + 0.09).castShadow = false;
+  shaft(new THREE.Vector3(cx, cy + 0.2, z + 0.1), 3.4, h * 0.8, 0.085); shaft(new THREE.Vector3(cx - 0.2, cy - 0.15, z + 0.1), 2.6, h * 0.55, 0.055);
+}
+windowAt(-2.125); windowAt(2.0); windowAt(-4.6); windowAt(4.5);
+rod([-9, 3.15, WALL + 0.08], [9, 3.15, WALL + 0.08], 0.035, powder).castShadow = false;
+const sign = add(new THREE.PlaneGeometry(1.5, 0.237), std(0xffffff, { transparent: true, roughness: 0.9, map: tex(1024, 160, (g, w, h) => {
+  g.fillStyle = 'rgba(232,222,205,.8)'; g.font = '800 96px "Arial Narrow",Impact,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('ROBOTICS · CELL 03', w / 2, 112);
+  g.globalCompositeOperation = 'destination-out'; grit(g, w, h, 9000, 0.5);
+}) }), 0.25, 1.43, WALL + 0.012); sign.castShadow = false;
+
+// dust in the light
+const dustTex = tex(32, 32, g => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+const dust = [0, 1].map(k => {
+  const n = 260, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = -2.8 + R() * 5.6; pos[i * 3 + 1] = -0.5 + R() * 2.8; pos[i * 3 + 2] = -2.4 + R() * 3.2; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.012 + k * 0.008, map: dustTex, color: 0xffcf96, transparent: true, opacity: 0.5 - k * 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  scene.add(pts); return pts;
+});
+
+// back counter and what is on it
+const CT = 0.1, CZ = WALL + 0.32;
+add(rb(6.6, 0.86, 0.6, 0.01), std(0x25292d, { roughness: 0.55, metalness: 0.3 }), 0, FLOOR + 0.43, WALL + 0.34);
+add(rb(6.7, 0.04, 0.66, 0.01), std(0x6b4a2f, { roughness: 0.5 }), 0, CT - 0.02, WALL + 0.35);
+for (let i = 0; i < 8; i++) { add(rb(0.76, 0.74, 0.012, 0.006), std(0x2d3237, { roughness: 0.5, metalness: 0.4 }), -2.8 + i * 0.8, FLOOR + 0.43, WALL + 0.645); add(rb(0.3, 0.02, 0.02, 0.006), steel, -2.8 + i * 0.8, FLOOR + 0.7, WALL + 0.66); }
+
+const screenA = tex(512, 300, (g, w, h) => {
+  g.fillStyle = '#0b1418'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fb3bd'; g.font = `600 22px ${MONO}`; g.fillText('SUCCESS RATE / TRIAL', 24, 40);
+  g.strokeStyle = '#2b3d45'; g.lineWidth = 1; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(24, 60 + i * 36); g.lineTo(w - 24, 60 + i * 36); g.stroke(); }
+  g.strokeStyle = '#ff7a1f'; g.lineWidth = 3; g.beginPath(); g.moveTo(24, 270); for (let x = 24; x < w - 24; x += 8) g.lineTo(x, 270 - (x > 330 && x < 350 ? 6 : 0) - R() * 2); g.stroke();
+  g.fillStyle = '#ff7a1f'; g.font = `700 44px ${MONO}`; g.fillText('1.7%', w - 150, 250);
+});
+const screenB = tex(512, 300, (g, w, h) => {
+  g.fillStyle = '#07100b'; g.fillRect(0, 0, w, h); g.font = `500 19px ${MONO}`;
+  ['trial 0115  FAIL  bottle_down', 'trial 0116  FAIL  timeout', 'trial 0117  FAIL  cap_lost', 'trial 0118  FAIL  bottle_down', 'trial 0119  FAIL  punched_cap', 'trial 0120  FAIL  timeout', '', '> operator connected', '> waiting for input _']
+    .forEach((l, i) => { g.fillStyle = l[0] === '>' ? '#eafff0' : '#57d98a'; g.fillText(l, 20, 36 + i * 29); });
+});
+function monitor(x, map, ry) {
+  const g = new THREE.Group(); g.position.set(x, CT, CZ); g.rotation.y = ry; scene.add(g);
+  add(new THREE.CylinderGeometry(0.09, 0.1, 0.012, 24), plastic, 0, 0.006, 0, g); rod([0, 0, -0.01], [0, 0.22, -0.02], 0.012, plastic, g);
+  add(rb(0.6, 0.36, 0.025), plastic, 0, 0.3, 0, g);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.57, 0.33), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.5, 1.5, 1.5), fog: false })); scr.position.set(0, 0.3, 0.0135); g.add(scr);
+}
+monitor(1.2, screenA, -0.12); monitor(1.86, screenB, -0.3);
+{ const l = new THREE.PointLight(0x8fd0ff, 0.25, 2.5, 2); l.position.set(1.5, 0.4, CZ + 0.4); scene.add(l); }
+
+{ // spare arm, plant, bins, binders, scope, desk lamp
+  const g = new THREE.Group(); g.position.set(2.42, CT, CZ); scene.add(g); const gr = std(0x6d737a, { roughness: 0.45, metalness: 0.4 });
+  add(new THREE.CylinderGeometry(0.07, 0.085, 0.12, 24), gr, 0, 0.06, 0, g);
+  rod([0, 0.12, 0], [-0.12, 0.5, 0], 0.035, gr, g); rod([-0.12, 0.5, 0], [0.16, 0.66, 0], 0.03, gr, g); rod([0.16, 0.66, 0], [0.22, 0.52, 0], 0.022, gr, g);
+  for (const p of [[0, 0.12], [-0.12, 0.5], [0.16, 0.66]]) add(new THREE.SphereGeometry(0.048, 16, 12), gr, p[0], p[1], 0, g);
+
+  const pl = new THREE.Group(); pl.position.set(0.62, CT, CZ); scene.add(pl);
+  add(new THREE.CylinderGeometry(0.09, 0.065, 0.14, 20), std(0x9a5a3c, { roughness: 0.85 }), 0, 0.07, 0, pl);
+  const leaf = std(0x2f5d34, { roughness: 0.6, side: THREE.DoubleSide });
+  for (let i = 0; i < 11; i++) {
+    const len = 0.34 + R() * 0.25, a = R() * 6.28, tilt = 0.12 + R() * 0.35, l = add(new THREE.ConeGeometry(0.035, len, 4), leaf, 0, 0, 0, pl);
+    l.scale.z = 0.18; l.rotation.set(Math.cos(a) * tilt, a, -Math.sin(a) * tilt); l.position.set(Math.sin(a) * 0.03, 0.14 + len / 2 * Math.cos(tilt), Math.cos(a) * 0.03);
+  }
+
+  [[-2.42, 0.34, 0x2c5d86], [-2.42, 0.2, 0x8b8f93], [-2.0, 0.22, 0xc79a1e]].forEach(([x, h, c], i) => add(rb(0.38, h, 0.3, 0.012), phys(c, { roughness: 0.5 }), x, CT + h / 2 + (i === 1 ? 0.34 : 0), CZ));
+  [0xa33a2a, 0x2f4f6f, 0xd8d2c4, 0x355e3b, 0x2a2a2a, 0xb5892e].forEach((c, i) => add(rb(0.045, 0.3 - (i % 3) * 0.02, 0.22, 0.004), std(c, { roughness: 0.7 }), -1.16 + i * 0.052, CT + 0.15 - (i % 3) * 0.01, CZ));
+  add(rb(0.3, 0.2, 0.24, 0.01), std(0x3a3f44, { roughness: 0.5, metalness: 0.3 }), -0.5, CT + 0.1, CZ);
+  const trace = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.1), new THREE.MeshBasicMaterial({ fog: false, map: tex(128, 96, (g, w, h) => {
+    g.fillStyle = '#04140a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1d5a34'; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.strokeRect(i * w / 4, 0, 0, h); g.strokeRect(0, i * h / 4, w, 0); }
+    g.strokeStyle = '#7dffb0'; g.lineWidth = 2.5; g.beginPath(); for (let x = 0; x <= w; x += 2) g.lineTo(x, h / 2 - Math.sin(x * 0.2) * 22 * Math.exp(-x / 70)); g.stroke();
+  }) })); trace.position.set(-0.56, CT + 0.115, CZ + 0.121); scene.add(trace);
+
+  const lamp = std(0x2a2d30, { roughness: 0.4, metalness: 0.7 });
+  add(new THREE.CylinderGeometry(0.07, 0.08, 0.02, 24), lamp, -1.62, CT + 0.01, CZ);
+  rod([-1.62, CT + 0.02, CZ], [-1.72, CT + 0.34, CZ], 0.008, lamp); rod([-1.72, CT + 0.34, CZ], [-1.52, CT + 0.5, CZ + 0.05], 0.008, lamp);
+  const cone = add(new THREE.ConeGeometry(0.07, 0.1, 20, 1, true), std(0x2a2d30, { roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide }), -1.5, CT + 0.47, CZ + 0.05); cone.rotation.z = -0.5;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), glow(0xffd29a, 6)); bulb.position.set(-1.48, CT + 0.44, CZ + 0.05); scene.add(bulb);
+  const l = new THREE.PointLight(0xffc27a, 0.5, 2.5, 2); l.position.set(-1.45, CT + 0.38, CZ + 0.08); scene.add(l);
+}
+
+function pendant(x, y, z) {
+  add(new THREE.CylinderGeometry(0.004, 0.004, 3, 6), rubber, x, y + 1.62, z).castShadow = false;
+  add(new THREE.LatheGeometry(V2([[0.02, 0.12], [0.05, 0.11], [0.13, 0.04], [0.19, 0]]), 32), std(0x1d2a26, { roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }), x, y, z).castShadow = false;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), glow(0xffd29a, 7)); bulb.position.set(x, y + 0.03, z); scene.add(bulb);
+  const l = new THREE.PointLight(0xffc98a, 1.6, 6, 2); l.position.set(x, y - 0.02, z); scene.add(l);
+}
+pendant(-1.4, 1.22, -0.95); pendant(1.5, 1.22, -0.95);
+
+// the camera that is always recording
+const recLed = std(0x1a0000, { emissive: 0xff1a0a, emissiveIntensity: 5 });
+{
+  const x = 1.62, z = -0.85;
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; rod([x + Math.cos(a) * 0.4, FLOOR, z + Math.sin(a) * 0.4], [x, 0.44, z], 0.011, plastic); }
+  rod([x, 0.42, z], [x, 0.56, z], 0.016, plastic);
+  const head = new THREE.Group(); head.position.set(x, 0.62, z); head.lookAt(0.66, 0.15, 0); scene.add(head);
+  add(rb(0.1, 0.085, 0.15, 0.01), plastic, 0, 0, 0, head);
+  add(new THREE.CylinderGeometry(0.036, 0.04, 0.08, 24), plastic, 0, 0, 0.11, head).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.004, 24), std(0x0a1018, { roughness: 0.05, metalness: 1 }), 0, 0, 0.151, head).rotation.x = Math.PI / 2;
+  add(new THREE.SphereGeometry(0.006, 10, 8), recLed, 0.03, 0.05, 0.07, head).castShadow = false;
+}
+
+{ // tool cart on the left
+  const red = phys(0xa8231c, { roughness: 0.35, clearcoat: 0.6 }), g = new THREE.Group(); g.position.set(-1.45, FLOOR, -1.05); g.rotation.y = 0.25; scene.add(g);
+  add(rb(0.6, 0.7, 0.42, 0.012), red, 0, 0.45, 0, g); add(rb(0.62, 0.02, 0.44, 0.006), plastic, 0, 0.81, 0, g);
+  for (let i = 0; i < 5; i++) { add(rb(0.56, 0.11, 0.01, 0.004), red, 0, 0.19 + i * 0.13, 0.212, g); add(rb(0.46, 0.012, 0.014, 0.004), steel, 0, 0.225 + i * 0.13, 0.222, g); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 16), rubber, sx * 0.25, 0.05, sz * 0.16, g).rotation.z = Math.PI / 2;
+}
+
+// safety tape on the floor around the cell
+const tape = tex(64, 64, (g, w) => { g.fillStyle = '#d9a514'; g.fillRect(0, 0, w, w); g.fillStyle = '#17150f'; g.beginPath(); g.moveTo(0, w); g.lineTo(w / 2, w); g.lineTo(w, w / 2); g.lineTo(w, 0); g.lineTo(w / 2, 0); g.lineTo(0, w / 2); g.fill(); grit(g, w, w, 300, 0.15); });
+for (const [x, z, len, rot] of [[0.02, 1.05, 3.4, 0], [0.02, -1.0, 3.4, 0], [-1.68, 0.025, 2.05, 1], [1.72, 0.025, 2.05, 1]]) {
+  const t = tape.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(len / 0.07, 1); t.needsUpdate = true;
+  const m = add(new THREE.PlaneGeometry(len, 0.07), std(0xffffff, { map: t, roughness: 0.7 }), x, FLOOR + 0.002, z); m.rotation.x = -Math.PI / 2; m.rotation.z = rot * Math.PI / 2; m.castShadow = false;
+}
+
+// ---- bench
+const woodMap = tex(1024, 512, (g, w, h) => {
+  const n = 6, ph = h / n;
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = `hsl(${26 + R() * 6},${38 + R() * 10}%,${36 + R() * 8}%)`; g.fillRect(0, i * ph, w, ph);
+    for (let k = 0; k < 70; k++) {
+      const y = i * ph + R() * ph, a = 0.04 + R() * 0.1; g.strokeStyle = R() < 0.7 ? `rgba(40,20,8,${a})` : `rgba(255,220,170,${a})`; g.lineWidth = 0.5 + R() * 1.5;
+      g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 64) g.lineTo(x, y + Math.sin(x * 0.01 + k) * 2 + (R() - 0.5) * 2); g.stroke();
+    }
+    g.fillStyle = 'rgba(20,10,4,.6)'; g.fillRect(0, i * ph, w, 2);
+  }
+  grit(g, w, h, 8000, 0.04);
+});
+const woodSide = std(0x6b4526, { roughness: 0.6 }), woodTop = std(0xffffff, { map: woodMap, roughness: 0.48 });
+add(new THREE.BoxGeometry(2.14, 0.045, 0.86), [woodSide, woodSide, woodTop, woodSide, woodSide, woodSide], 0.015, TOP - 0.0225, 0);
+for (const x of [-0.98, 1.01]) for (const z of [-0.37, 0.37]) { add(rb(0.05, 0.75, 0.05, 0.006), powder, x, FLOOR + 0.375, z); add(new THREE.CylinderGeometry(0.022, 0.026, 0.02, 12), rubber, x, FLOOR + 0.01, z); }
+for (const z of [-0.37, 0.37]) add(rb(1.95, 0.05, 0.03, 0.004), powder, 0.015, -0.075, z);
+for (const x of [-0.98, 1.01]) add(rb(0.03, 0.05, 0.7, 0.004), powder, x, -0.075, 0);
+add(rb(1.95, 0.03, 0.03, 0.004), powder, 0.015, FLOOR + 0.16, -0.37);
+
+// work mat: the grid, the two targets and their labels are printed on it
+const MAT = { x0: -0.9, w: 1.83, d: 0.52 };
+const matBase = tex(2048, 582, (g, w, h) => {
+  const s = w / MAT.w, X = x => (x - MAT.x0) * s, Z = z => (z + MAT.d / 2) * s;
+  g.fillStyle = '#2f4047'; g.fillRect(0, 0, w, h); grit(g, w, h, 30000, 0.05); blots(g, w, h, 20, '255,255,255', 0.06, 120);
+  g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1.5; g.beginPath();
+  for (let x = -0.85; x < 0.93; x += 0.05) { g.moveTo(X(x), 0); g.lineTo(X(x), h); }
+  for (let z = -0.25; z < 0.26; z += 0.05) { g.moveTo(0, Z(z)); g.lineTo(w, Z(z)); }
+  g.stroke(); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
+  g.font = `600 20px ${MONO}`; g.fillStyle = 'rgba(255,255,255,.4)';
+  for (let x = -0.8; x < 0.91; x += 0.1) g.fillText(String(Math.round((x - MAT.x0) * 100)), X(x) + 5, 42);
+});
+const matMap = tex(2048, 582, () => {});
+function paintMat(s) { // the task's name and its targets are printed on the mat
+  const c = matMap.image, g = c.getContext('2d'), w = c.width, h = c.height, sc = w / MAT.w, X = x => (x - MAT.x0) * sc, Z0 = h / 2, m = LV[s.level];
+  g.drawImage(matBase.image, 0, 0); g.textAlign = 'left'; g.font = `600 20px ${MONO}`; g.fillStyle = 'rgba(255,255,255,.4)';
+  g.fillText(`CELL 03  ·  ${m.name.toUpperCase()}  ·  DO NOT ASSIST THE ROBOT`, 34, h - 34);
+  for (const [x, r, label] of m.marks(s)) {
+    g.strokeStyle = g.fillStyle = 'rgba(255,255,255,.82)'; g.lineWidth = 6; g.beginPath(); g.arc(X(x), Z0, r * sc, 0, 7); g.stroke();
+    g.lineWidth = 3; g.beginPath(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(X(x) + dx * r * sc, Z0 + dz * r * sc); g.lineTo(X(x) + dx * (r + 0.018) * sc, Z0 + dz * (r + 0.018) * sc); } g.stroke();
+    g.font = `700 30px ${MONO}`; g.textAlign = 'center'; g.fillText(label, X(x), Z0 + (r + 0.018) * sc + 40);
+  }
+  matMap.needsUpdate = true;
+}
+const matSide = std(0x26343a, { roughness: 0.9 });
+add(new THREE.BoxGeometry(MAT.w, 0.004, MAT.d), [matSide, matSide, std(0xffffff, { map: matMap, roughness: 0.82 }), matSide, matSide, matSide], MAT.x0 + MAT.w / 2, -0.002, 0);
+
+{ // things left on the bench
+  const mug = new THREE.Group(); mug.position.set(0.86, TOP, -0.34); scene.add(mug); const cer = phys(0xeeeae2, { roughness: 0.25, clearcoat: 0.4 });
+  add(new THREE.LatheGeometry(V2([[0, 0], [0.036, 0], [0.04, 0.006], [0.04, 0.09], [0.036, 0.09], [0.034, 0.012], [0, 0.012]]), 32), cer, 0, 0, 0, mug);
+  const coffee = add(new THREE.CircleGeometry(0.035, 24), std(0x24130a, { roughness: 0.08 }), 0, 0.074, 0, mug); coffee.rotation.x = -Math.PI / 2; coffee.castShadow = false;
+  add(new THREE.TorusGeometry(0.024, 0.006, 8, 16, Math.PI), cer, 0.04, 0.047, 0, mug).rotation.z = -Math.PI / 2;
+
+  const clip = new THREE.Group(); clip.position.set(-0.3, TOP, -0.34); clip.rotation.y = 0.2; scene.add(clip);
+  add(rb(0.23, 0.006, 0.16, 0.003), std(0x6a4a2c, { roughness: 0.7 }), 0, 0.003, 0, clip);
+  const paper = add(new THREE.PlaneGeometry(0.2, 0.14), std(0xffffff, { roughness: 0.9, map: tex(256, 180, (g, w, h) => { g.fillStyle = '#f3efe4'; g.fillRect(0, 0, w, h); g.fillStyle = '#5a5a5a'; for (let i = 0; i < 9; i++) g.fillRect(16, 22 + i * 17, 60 + R() * 150, 3); g.strokeStyle = '#c0392b'; g.lineWidth = 4; g.strokeRect(150, 120, 86, 40); }) }), 0, 0.0065, 0, clip);
+  paper.rotation.x = -Math.PI / 2; paper.castShadow = false;
+  add(rb(0.02, 0.012, 0.08, 0.003), steel, -0.1, 0.012, 0, clip);
+
+  add(rb(0.09, 0.055, 0.09, 0.008), phys(0xe2b417, { roughness: 0.45, clearcoat: 0.4 }), -0.84, TOP + 0.0275, -0.34);
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 20), plastic, -0.84, TOP + 0.062, -0.34);
+  const stop = add(new THREE.SphereGeometry(0.03, 24, 12, 0, 6.3, 0, 1.57), phys(0xc8201a, { roughness: 0.25, clearcoat: 0.8 }), -0.84, TOP + 0.066, -0.34); stop.scale.y = 0.6;
+
+  const cable = new THREE.CatmullRomCurve3([[0, 0.05, -0.1], [0.03, 0.01, -0.2], [0.14, 0.006, -0.31], [0.2, 0.004, -0.41], [0.22, -0.08, -0.45], [0.1, -0.35, -0.3], [-0.2, -0.3, -0.12]].map(p => new THREE.Vector3(...p)));
+  add(new THREE.TubeGeometry(cable, 60, 0.007, 8), rubber);
+}
+
+// controller under the bench
+const ctlLeds = [];
+{
+  const g = new THREE.Group(); g.position.set(-0.35, FLOOR, -0.1); scene.add(g);
+  add(rb(0.55, 0.68, 0.42, 0.012), std(0x2a2f35, { roughness: 0.5, metalness: 0.5 }), 0, 0.34, 0, g);
+  add(rb(0.5, 0.2, 0.01, 0.004), plastic, 0, 0.53, 0.212, g);
+  for (let i = 0; i < 6; i++) { const m = std(0x050505, { emissive: i === 4 ? 0xffb020 : 0x35ff7a, emissiveIntensity: 3 }); add(new THREE.BoxGeometry(0.012, 0.012, 0.004), m, -0.2 + i * 0.045, 0.58, 0.219, g).castShadow = false; ctlLeds.push(m); }
+  for (let i = 0; i < 7; i++) add(new THREE.BoxGeometry(0.2, 0.006, 0.004), rubber, 0.12, 0.47 + i * 0.016, 0.219, g).castShadow = false;
+}
+
+// whiteboard with the running score
+const wb = document.createElement('canvas'); wb.width = 640; wb.height = 400;
+const wbTex = new THREE.CanvasTexture(wb); wbTex.colorSpace = THREE.SRGBColorSpace; wbTex.anisotropy = 8;
+add(new THREE.PlaneGeometry(0.95, 0.594), std(0xffffff, { map: wbTex, emissive: 0xffffff, emissiveMap: wbTex, emissiveIntensity: 0.3, roughness: 0.3 }), -0.7, 0.98, WALL + 0.036).castShadow = false;
+add(rb(1.0, 0.644, 0.03, 0.006), steel, -0.7, 0.98, WALL + 0.02).castShadow = false;
+add(rb(0.6, 0.015, 0.05, 0.004), steel, -0.7, 0.655, WALL + 0.045).castShadow = false;
+function drawBoard() {
+  const g = wb.getContext('2d'), st = stat(), m = meta(); g.fillStyle = '#fbfbf8'; g.fillRect(0, 0, 640, 400);
+  g.fillStyle = '#14202b'; g.font = `700 30px ${MONO}`; g.fillText('TASK: ' + title().toUpperCase(), 34, 60);
+  g.fillRect(34, 76, 572, 3);
+  g.font = `600 34px ${MONO}`;
+  [['HUMANS', '100%', '#14202b'], ['BEST AI', m.ai, '#14202b'], ['YOU', st.trials ? (100 * st.wins / st.trials).toFixed(st.wins ? 1 : 0) + '%' : '-', '#d9480f']]
+    .forEach(([a, v, col], i) => { g.fillStyle = col; g.fillText(a, 34, 150 + i * 70); g.fillText(v, 420, 150 + i * 70); });
+  g.fillStyle = '#14202b99'; g.font = `500 22px ${MONO}`;
+  g.fillText(`${st.wins} passed in ${st.trials} trial${st.trials === 1 ? '' : 's'}`, 34, 360);
+  wbTex.needsUpdate = true;
+}
+
+// ---- arm
+const leds = [], led = () => { const m = std(0x0a0a0a, { emissive: 0x35c8ff, emissiveIntensity: 2.2, roughness: 0.4 }); leds.push(m); return m; };
+const boltGeo = new THREE.CylinderGeometry(1, 1, 1, 6);
+function bolts(parent, n, rad, y, r = 0.0045) { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = add(boltGeo, steel, Math.cos(a) * rad, y, Math.sin(a) * rad, parent); b.scale.set(r, 0.004, r); b.castShadow = false; } }
+function joint(r, len, tag) { // a motor housing whose axle points at the camera, with a status ring on each face
+  const g = new THREE.Group(); g.rotation.x = Math.PI / 2; scene.add(g); const ring = led();
+  add(new THREE.CylinderGeometry(r, r, len, 40), orange, 0, 0, 0, g);
+  for (const s of [-1, 1]) {
+    add(new THREE.CylinderGeometry(r * 0.88, r * 0.94, 0.012, 40), darkMetal, 0, s * (len / 2 + 0.006), 0, g);
+    const t = add(new THREE.TorusGeometry(r * 0.74, 0.0028, 8, 40), ring, 0, s * (len / 2 + 0.0125), 0, g); t.rotation.x = Math.PI / 2; t.castShadow = false;
+    bolts(g, 6, r * 0.5, s * (len / 2 + 0.013)); add(new THREE.CylinderGeometry(r * 0.26, r * 0.26, 0.006, 20), steel, 0, s * (len / 2 + 0.014), 0, g);
+  }
+  const face = add(new THREE.CircleGeometry(r * 0.36, 32), std(0xffffff, { roughness: 0.45, map: tex(128, 128, (c, w) => {
+    c.fillStyle = '#14181c'; c.fillRect(0, 0, w, w); c.fillStyle = '#f2ede3'; c.font = `700 62px ${MONO}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tag, w / 2, w / 2 + 4);
+  }) }), 0, len / 2 + 0.0175, 0, g); face.rotation.x = -Math.PI / 2; face.castShadow = false;
+  return g;
+}
+const plate = text => tex(512, 96, (g, w, h) => { g.fillStyle = '#1b1f24'; g.fillRect(0, 0, w, h); g.fillStyle = '#e9e6df'; g.font = `700 44px ${MONO}`; g.textBaseline = 'middle'; g.fillText(text, 26, h / 2 + 2); g.fillStyle = '#f2600c'; g.fillRect(w - 70, 26, 44, 44); });
+function link(r, L, text) { // local +y runs along the link
+  const g = new THREE.Group(); scene.add(g);
+  add(new THREE.CapsuleGeometry(r, L, 8, 28), shell, 0, 0, 0, g);
+  for (const s of [-1, 1]) add(new THREE.CylinderGeometry(r + 0.0015, r + 0.0015, 0.016, 32), orange, 0, s * (L / 2 - 0.1), 0, g);
+  add(rb(r * 1.15, L * 0.4, 0.012, 0.004), darkMetal, 0, 0, r * 0.86, g);
+  const label = add(new THREE.PlaneGeometry(L * 0.36, r * 0.85), std(0xffffff, { map: plate(text), roughness: 0.5 }), 0, 0, r * 0.86 + 0.0063, g); label.rotation.z = Math.PI / 2; label.castShadow = false;
+  return g;
+}
+add(new THREE.CylinderGeometry(0.125, 0.13, 0.016, 48), darkMetal, C.base.x, 0.008, 0); bolts(scene, 8, 0.108, 0.018, 0.006);
+add(new THREE.CylinderGeometry(0.072, 0.092, 0.1, 48), shell, C.base.x, 0.066, 0);
+add(new THREE.CylinderGeometry(0.074, 0.074, 0.012, 48), orange, C.base.x, 0.122, 0);
+add(new THREE.CylinderGeometry(0.068, 0.072, 0.05, 48), shell, C.base.x, 0.153, 0);
+add(new THREE.CylinderGeometry(0.05, 0.066, 0.03, 40), darkMetal, C.base.x, 0.19, 0);
+const link1 = link(0.036, C.L1, 'SET-6 / 02'), link2 = link(0.03, C.L2, 'CELL 03');
+const jS = joint(0.062, 0.13, 'J1'), jE = joint(0.048, 0.12, 'J2'), jW = joint(0.036, 0.1, 'J3'); jS.position.set(C.base.x, C.base.y, 0);
+const hand = new THREE.Group(); scene.add(hand);
+add(new THREE.CylinderGeometry(0.024, 0.027, 0.03, 24), darkMetal, 0, 0.045, 0, hand);
+add(rb(0.05, 0.05, 0.066, 0.008), shell, 0, 0.078, 0, hand);
+add(rb(0.036, 0.02, 0.13, 0.005), darkMetal, 0, 0.108, 0, hand);
+add(new THREE.CylinderGeometry(0.011, 0.011, 0.008, 20), std(0x05070a, { roughness: 0.1, metalness: 0.9 }), 0, 0.078, 0.036, hand).rotation.x = Math.PI / 2;
+add(new THREE.TorusGeometry(0.0135, 0.002, 6, 24), led(), 0, 0.078, 0.0375, hand).castShadow = false;
+const fingers = [-1, 1].map(sg => {
+  const f = new THREE.Group(); f.position.set(0, 0.118, sg * 0.05); hand.add(f);
+  add(rb(0.014, 0.072, 0.011, 0.003), darkMetal, 0, 0.036, 0, f); add(rb(0.012, 0.04, 0.004, 0.0015), rubber, 0, 0.05, -sg * 0.0065, f); return f;
+});
+const place = (obj, a, b, ang) => { obj.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 0); obj.rotation.z = ang - Math.PI / 2; };
+
+// ---- bottle and cap
+const B = C.bottle, bottle = new THREE.Group(); scene.add(bottle);
+add(new THREE.LatheGeometry(V2([[0, 0.001], [B.r - 0.006, 0.001], [B.r - 0.001, 0.004], [B.r, 0.012], [B.r, B.neckY - 0.022], [B.r - 0.003, B.neckY - 0.004], [B.r - 0.012, B.neckY + 0.014],
+  [B.neckR + 0.004, B.neckY + 0.032], [B.neckR, B.neckY + 0.045], [B.neckR, B.h - 0.016], [B.neckR + 0.0035, B.h - 0.014], [B.neckR + 0.0035, B.h - 0.009], [B.neckR, B.h - 0.007], [B.neckR, B.h], [B.neckR - 0.004, B.h], [B.neckR - 0.004, B.h - 0.02]]), 48),
+  new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, thickness: 0.02, ior: 1.5, roughness: 0.03, attenuationColor: 0xa8e6d4, attenuationDistance: 0.12, envMapIntensity: 1.4 }), 0, 0, 0, bottle);
+add(new THREE.LatheGeometry(V2([[0, 0.008], [B.r - 0.005, 0.008], [B.r - 0.004, 0.015], [B.r - 0.004, 0.145], [0, 0.145]]), 40), phys(0x1b9fb8, { roughness: 0.15, emissive: 0x0a4a5a, emissiveIntensity: 0.6 }), 0, 0, 0, bottle).castShadow = false;
+const labelMesh = add(new THREE.CylinderGeometry(B.r + 0.0006, B.r + 0.0006, 0.064, 48, 1, true), std(0xffffff, { roughness: 0.55, map: tex(1024, 256, (g, w, h) => {
+  g.fillStyle = '#f1ece0'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2600c'; g.fillRect(0, 0, w, 34); g.fillRect(0, h - 14, w, 14);
+  g.fillStyle = '#14202b'; g.textAlign = 'center';
+  for (const cx of [w / 2, 0, w]) { g.font = '900 66px "Arial Black","Helvetica Neue",Arial,sans-serif'; g.fillText('BOTTLE', cx, 140); g.font = `600 22px ${MONO}`; g.fillText('500 ml · do not cap by hand', cx, 196); }
+}) }), 0, 0.085, 0, bottle);
+labelMesh.rotation.y = Math.PI - 0.16; labelMesh.castShadow = false;
+const ribs = tex(256, 8, (g, w, h) => { for (let x = 0; x < w; x += 8) { g.fillStyle = '#fff'; g.fillRect(x, 0, 4, h); g.fillStyle = '#555'; g.fillRect(x + 4, 0, 4, h); } }, { data: true, rep: [2, 1] });
+const cr = C.cap.r, ch = C.cap.half;
+const capMesh = add(new THREE.LatheGeometry(V2([[0, -ch], [cr - 0.0015, -ch], [cr, -ch + 0.0015], [cr, ch - 0.004], [cr - 0.003, ch], [0, ch]]), 40), phys(0xd62a1e, { roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.3, bumpMap: ribs, bumpScale: 2 }));
+
+// ---- the tasks. Each one builds its things once, then moves them from the sim state.
+const props = { bottle: { g: new THREE.Group(), draw(s) {
+  const b = s.bottle; bottle.position.set(b.x, 0, 0); bottle.rotation.z = b.phi; bottle.scale.y = s.P.hs || 1;
+  if (b.down && Math.abs(b.phi) > 1.5) bottle.position.y = B.r;
+  capMesh.position.set(s.cap.x, s.cap.y, 0); capMesh.rotation.z = s.cap.ang;
+} } };
+scene.add(props.bottle.g); props.bottle.g.add(bottle, capMesh);
+const grp = parent => { const g = new THREE.Group(); parent.add(g); return g; };
+const prop = (id, build) => { const g = grp(scene); props[id] = { g, draw: build(g, Sim.init(1, id)) }; };
+const flat = m => { m.castShadow = false; return m; };
+
+prop('container', (g, s0) => {
+  const h = s0.knobY - 0.015, box = grp(g), lid = grp(g), curry = std(0xd98a2b, { roughness: 0.6 });
+  add(rb(0.15, h, 0.11, 0.012), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, thickness: 0.01, roughness: 0.12, ior: 1.4, attenuationColor: 0xdfeee8, attenuationDistance: 0.3 }), 0, h / 2, 0, box);
+  flat(add(rb(0.132, h * 0.55, 0.092, 0.01), curry, 0, h * 0.3 + 0.002, 0, box));               // somebody's lunch
+  flat(add(rb(0.05, 0.014, 0.085, 0.006), std(0xf3efe6, { roughness: 0.9 }), -0.036, h * 0.62, 0, box));
+  const spill = flat(add(new THREE.CircleGeometry(0.12, 24), curry, 0, 0.0015, 0, g)); spill.rotation.x = -Math.PI / 2;
+  const blue = phys(0x2d6cdf, { roughness: 0.35, clearcoat: 0.5 });
+  add(rb(0.162, 0.012, 0.122, 0.005), blue, 0, -0.009, 0, lid); add(new THREE.CylinderGeometry(0.013, 0.016, 0.018, 20), blue, 0, 0.004, 0, lid);
+  return s => {
+    const b = s.box, spilt = b.mode === 'spilt', k = spilt ? Math.min(1, s.overFor * 4) : 0;
+    box.position.set(b.x + 0.05 * k, b.y + 0.035 * k, 0); box.rotation.z = -1.3 * k;
+    spill.visible = spilt; spill.position.x = b.x + 0.12; spill.scale.setScalar(0.2 + 0.8 * Math.min(1, s.overFor * 1.5));
+    lid.position.set(s.lid.x, s.lid.y, 0);
+  };
+});
+
+prop('padlock', (g, s0) => {
+  const k0 = s0.lock, L = k0.L, brass = std(0xc9a13b, { roughness: 0.32, metalness: 0.9 }), bx = k0.px + 0.07, bz = -0.13, top = k0.py + 0.03;
+  add(rb(0.12, 0.012, 0.12, 0.004), powder, bx, 0.006, bz, g);                                      // a stand, with its foot behind the work
+  rod([bx, 0.01, bz], [bx, top, bz], 0.008, steel, g); rod([bx, top, bz], [k0.px, top, 0], 0.006, steel, g); rod([k0.px, top, 0], [k0.px, k0.py - 0.004, 0], 0.004, steel, g);
+  const lock = grp(g), body = grp(lock);
+  add(new THREE.TorusGeometry(0.024, 0.0055, 10, 24, Math.PI), steel, 0, -0.03, 0, lock);
+  for (const sx of [-1, 1]) rod([sx * 0.024, -0.03, 0], [sx * 0.024, -L + 0.07, 0], 0.0055, steel, lock);
+  add(rb(0.07, 0.075, 0.032, 0.008), brass, 0, -L + 0.0375, 0, body);
+  add(new THREE.CylinderGeometry(0.011, 0.011, 0.034, 20), steel, 0, -L + 0.02, 0, body).rotation.x = Math.PI / 2;
+  const key = grp(g), kl = s0.key.len;
+  add(new THREE.TorusGeometry(0.013, 0.004, 8, 20), brass, 0, 0, 0, key); add(rb(kl - 0.012, 0.009, 0.003, 0.001), brass, kl / 2 + 0.006, 0, 0, key);
+  for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.006, 0.004 + (i % 2) * 0.003, 0.003), brass, kl - 0.012 - i * 0.011, -0.006, 0, key);
+  return s => {
+    const lk = s.lock, fell = lk.off ? Math.max(lk.y, 0.05 - (lk.py - L)) : 0;
+    lock.position.set(lk.px, lk.py + fell, 0); lock.rotation.z = lk.off ? lk.th + Math.sign(lk.th) * Math.min(0.5, s.overFor * 3) : lk.th;
+    body.position.y = lk.open ? -0.016 * Math.min(1, s.overFor * 8) : 0;                                // the body drops off the shackle
+    key.position.set(s.key.x, s.key.y, 0); key.rotation.set(s.key.mode === 'table' ? Math.PI / 2 : 0, 0, s.key.ang);
+  };
+});
+
+prop('envelope', (g, s0) => {
+  const e0 = s0.env, H = e0.h - 0.012, w = 2 * e0.half + 0.006, kraft = std(0xe9dcc0, { roughness: 0.85 }), env = grp(g);
+  add(rb(0.1, 0.022, 0.2, 0.005), std(0x8a5a33, { roughness: 0.6 }), e0.x, 0.011, 0, g);            // a slotted block holds it upright
+  env.position.set(e0.x, 0, 0);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.002, H, 0.24), kraft, sx * (e0.half + 0.002), 0.012 + H / 2, 0, env);
+  add(new THREE.BoxGeometry(w, 0.002, 0.24), kraft, 0, 0.013, 0, env); add(new THREE.BoxGeometry(w, H, 0.002), kraft, 0, 0.012 + H / 2, -0.12, env);
+  flat(add(new THREE.BoxGeometry(w, H, 0.002), std(0xe9dcc0, { roughness: 0.85, transparent: true, opacity: 0.45 }), 0, 0.012 + H / 2, 0.12, env)); // see-through end, so the letter shows going in
+  add(new THREE.BoxGeometry(0.002, 0.075, 0.24), kraft, e0.half + 0.031, e0.h + 0.024, 0, env).rotation.z = -0.9;                                      // the open flap
+  const paper = grp(g), pl = s0.paper.len;
+  add(new THREE.BoxGeometry(0.004, pl, 0.1), std(0xfbfaf5, { roughness: 0.8 }), 0, -pl / 2, 0, paper);
+  flat(add(new THREE.BoxGeometry(0.0045, 0.002, 0.1), std(0xb9b4a8), 0, -pl / 2, 0, paper));          // the fold
+  return s => {
+    env.rotation.z = s.env.down ? -1.5 * Math.min(1, s.overFor * 5) : 0;
+    paper.position.set(s.paper.x, s.paper.y, 0); paper.rotation.z = s.paper.th;
+  };
+});
+
+prop('ziplock', (g, s0) => {
+  const b0 = s0.bag, len = b0.x1 - b0.x0, film = std(0xcfe9ff, { transparent: true, opacity: 0.5, roughness: 0.12, depthWrite: false }), FL = 0.1;
+  flat(add(rb(len, 0.004, 0.15, 0.002), film, b0.x0 + len / 2, 0.002, 0, g));
+  flat(add(rb(len - FL, 0.004, 0.15, 0.002), film, b0.x0 + FL + (len - FL) / 2, 0.02, 0, g));   // the top sheet that stays down
+  const flap = grp(g); flap.position.set(b0.x0 + FL, 0.02, 0);                                   // and the part that peels up
+  flat(add(rb(FL, 0.004, 0.15, 0.002), film, -FL / 2, 0, 0, flap));
+  const zipM = std(0x2d6cdf, { roughness: 0.4 }); add(rb(0.008, 0.007, 0.15, 0.002), zipM, -FL + 0.006, 0, 0, flap);
+  add(rb(0.008, 0.005, 0.15, 0.002), zipM, b0.x0 + 0.006, 0.0045, 0, g);
+  flat(add(new THREE.BoxGeometry(0.07, 0.0005, 0.05), std(0xffffff, { roughness: 0.8 }), b0.x1 - 0.05, 0.0226, 0.03, g));   // the white write-on patch
+  const pen = grp(g);
+  add(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 12), std(0x14202b, { roughness: 0.3 }), 0, 0, 0, pen).rotation.z = Math.PI / 2;
+  add(new THREE.ConeGeometry(0.006, 0.016, 12), steel, 0.068, 0, 0, pen).rotation.z = -Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.0066, 0.0066, 0.03, 12), orange, -0.045, 0, 0, pen).rotation.z = Math.PI / 2;
+  return s => {
+    const b = s.bag; flap.rotation.z = b.torn ? -2.5 * Math.min(1, 0.3 + s.overFor * 4) : -Math.asin(Math.min(1, b.peel / FL));
+    zipM.color.set(b.torn ? 0xd62a1e : 0x2d6cdf);
+    pen.position.set(s.pen.x, s.pen.y, 0); pen.rotation.z = s.pen.ang;
+  };
+});
+
+prop('backpack', (g, s0) => {
+  const z0 = s0.zip, at = (f, r = z0.r) => [z0.E.x + r * Math.cos(f), z0.E.y + r * Math.sin(f)], fa = z0.f0 - 6 * Sim.D, fb = z0.f1 + 10 * Sim.D, N = 16;
+  const sh = new THREE.Shape(), [ax] = at(fa, z0.r - 0.006), [tx, ty] = at(fb, z0.r - 0.006);
+  sh.moveTo(ax - 0.012, 0.012); for (let i = 0; i <= N; i++) sh.lineTo(...at(fa + (fb - fa) * i / N, z0.r - 0.006));
+  sh.bezierCurveTo(tx + 0.05, ty + 0.045, tx + 0.19, ty + 0.04, tx + 0.2, ty - 0.08); sh.lineTo(tx + 0.2, 0.03); sh.quadraticCurveTo(tx + 0.2, 0.012, tx + 0.18, 0.012); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.24, bevelEnabled: true, bevelSize: 0.012, bevelOffset: -0.012, bevelThickness: 0.012, bevelSegments: 3, curveSegments: 16 }); geo.translate(0, 0, -0.12);
+  const cloth = std(0x24476b, { roughness: 0.92 }), trim = std(0x16304c, { roughness: 0.9 });
+  add(geo, cloth, 0, 0, 0, g); add(rb(0.2, 0.1, 0.02, 0.01), trim, tx + 0.04, 0.075, 0.135, g);
+  const segs = [], teeth = std(0xc9ccd0, { roughness: 0.35, metalness: 0.8 }), dark = std(0x05070a, { roughness: 1 }), M = 22;
+  for (let i = 0; i < M; i++) {
+    const f = z0.f0 + (z0.f1 - z0.f0) * (i + 0.5) / M, seg = grp(g); seg.position.set(...at(f, z0.r - 0.004), 0); seg.rotation.z = f + Math.PI / 2;
+    const shut = flat(add(new THREE.BoxGeometry(0.0125, 0.005, 0.022), teeth, 0, 0.001, 0, seg)), open = flat(add(new THREE.BoxGeometry(0.0125, 0.005, 0.1), dark, 0, -0.001, 0, seg));
+    segs.push({ f, shut, open });
+  }
+  for (const f of [z0.f0, z0.f1]) { const e = grp(g); e.position.set(...at(f, z0.r - 0.004), 0); e.rotation.z = f + Math.PI / 2; add(rb(0.012, 0.008, 0.05, 0.002), trim, 0, 0, 0, e); } // tape ends
+  add(new THREE.TorusGeometry(0.035, 0.007, 8, 20, Math.PI), trim, tx + 0.09, ty + 0.012, 0, g);                                                                          // grab handle
+  const slider = grp(g); add(rb(0.024, 0.014, 0.03, 0.004), steel, 0, 0.002, 0, slider); add(rb(0.008, 0.03, 0.012, 0.002), orange, -0.012, 0.016, 0, slider);
+  const nb = grp(g), nl = s0.nb.len;
+  add(rb(nl, 0.013, 0.13, 0.003), phys(0xb3261e, { roughness: 0.5, clearcoat: 0.3 }), nl / 2, 0, 0, nb); flat(add(rb(nl - 0.008, 0.009, 0.132, 0.002), std(0xf5f1e6), nl / 2 + 0.002, 0, 0, nb));
+  flat(add(rb(0.008, 0.0145, 0.131, 0.002), rubber, nl - 0.025, 0, 0, nb));
+  return s => {
+    const z = s.zip, p = s.L.slider(z); slider.position.set(p.x, p.y, 0); slider.rotation.z = z.f + Math.PI / 2;
+    for (const sg of segs) { sg.open.visible = sg.f < z.f; sg.shut.visible = !sg.open.visible; }
+    nb.visible = !(s.nb.mode === 'in' && s.overFor > 0.35); nb.position.set(s.nb.x, s.nb.y, 0); nb.rotation.z = s.nb.ang;
+  };
+});
+
+// ---- post: bloom, then tone map, then a film grade
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.7, 1.15));
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
+    void main(){
+      vec2 d = vUv - 0.5; float ca = 0.006 * dot(d, d);
+      vec3 c = vec3(texture2D(tDiffuse, vUv + d * ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d * ca).b);
+      c *= mix(0.5, 1.0, smoothstep(0.9, 0.3, length(d * vec2(1.0, 1.15))));
+      c += (hash(gl_FragCoord.xy) - 0.5) * 0.03;
+      gl_FragColor = vec4(c, 1.0);
+    }`
+});
+composer.addPass(grade);
+
+// ---- camera
+const DPR = [Math.min(devicePixelRatio, 2), Math.min(devicePixelRatio, 1.25), 1];
+let tier = pin === null ? 0 : Math.max(0, Math.min(2, +pin || 0)), paceN = 0, paceT = 0;
+const cam = { d: 3, cy: 0.4, shake: 0, push: 0 };
+function fit() {
+  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(DPR[tier]); renderer.setSize(w, h, false); composer.setPixelRatio(DPR[tier]); composer.setSize(w, h);
+  camera.aspect = w / h; const t = Math.tan(16 * Math.PI / 180); cam.d = Math.max(0.72 / t, 1.0 / (t * camera.aspect)); cam.cy = w < 640 ? 0.3 : 0.4;
+  camera.updateProjectionMatrix(); if (camera.view) camera.setViewOffset(w, h, -250 * cam.off, 0, w, h);
+}
+addEventListener('resize', fit); fit();
+function pace(ms) { // step the quality down if this machine can't hold the frame rate
+  if (pin !== null || tier > 1 || ms > 1000) return;
+  if (++paceN > 40) paceT += ms;
+  if (paceN === 140) { if (paceT / 100 > 36) { tier++; fit(); } paceN = 0; paceT = 0; }
+}
+function aim(now, s) {
+  const t = now / 1000, ended = mode === 'end' ? 1 : 0; cam.push += (ended - cam.push) * 0.03;
+  const sh = cam.shake; cam.shake *= 0.86;
+  const want = innerWidth >= 900 && (mode === 'title' || mode === 'paused' || (mode === 'end' && !$('end').hidden)) ? 1 : 0; cam.off ??= 0; // the menu sits on the left, so slide the bench right
+  if (Math.abs(want - cam.off) > 1e-3) { cam.off += (want - cam.off) * 0.09; camera.setViewOffset(innerWidth, innerHeight, -250 * cam.off, 0, innerWidth, innerHeight); }
+  const fx = LV[s.level].focus(s) * 0.4 * cam.push, d = cam.d * (1 - 0.12 * cam.push) * (1 + 0.14 * cam.off);
+  camera.position.set(0.1 * cam.d + fx * 0.5 + Math.sin(t * 0.37) * 0.012 + Math.sin(t * 0.83) * 0.005 + (Math.random() - 0.5) * sh,
+    cam.cy + 0.07 * cam.d + Math.sin(t * 0.29 + 1) * 0.008 + (Math.random() - 0.5) * sh, d);
+  camera.lookAt(fx, cam.cy - 0.1 * cam.push, 0);
+}
+const SHAKE = { smash: 0.02, table: 0.012, bump: 0.006, 'end:bottle': 0.03, pop: 0.012, clang: 0.02, clunk: 0.006, jam: 0.008, thunk: 0.008, 'end:spill': 0.03, 'end:knocked': 0.025, 'end:lockoff': 0.02, 'end:torn': 0.015 };
+
+const LED = { idle: new THREE.Color(0x35c8ff), on: new THREE.Color(0xff7a1f), bad: new THREE.Color(0xff2a1a), good: new THREE.Color(0x3dff7a) };
+function draw(s, now = 0) {
+  const p = s.pose, S = C.base, t = now / 1000;
+  place(link1, S, p.E, p.upper); place(link2, p.E, p.W, p.fore);
+  jE.position.set(p.E.x, p.E.y, 0); jW.position.set(p.W.x, p.W.y, 0);
+  hand.position.set(p.W.x, p.W.y, 0); hand.rotation.z = p.hand - Math.PI / 2;
+  const gap = s.grip ? C.cap.r + 0.0085 : 0.05;
+  fingers[0].position.z += (-gap - fingers[0].position.z) * 0.35; fingers[1].position.z += (gap - fingers[1].position.z) * 0.35;
+  for (const id in props) props[id].g.visible = id === s.level;
+  props[s.level].draw(s, t);
+
+  const ended = s.over ? (s.over === 'win' ? LED.good : LED.bad) : null, held = [keys.j1, keys.j2, keys.j3, keys.grip];
+  leds.forEach((m, i) => m.emissive.lerp(ended || (held[i] && mode === 'play' ? LED.on : LED.idle), 0.25));
+  recLed.emissiveIntensity = now % 1200 < 700 ? 5 : 0.2;
+  ctlLeds.forEach((m, i) => { m.emissiveIntensity = Math.sin(t * (2 + i * 1.7) + i) > -0.3 ? 3 : 0.3; });
+  dust.forEach((d, k) => d.position.set(Math.sin(t * 0.05 + k) * 0.15, Math.sin(t * 0.07 + k * 2) * 0.1, Math.cos(t * 0.04 + k) * 0.1));
+  rays.forEach((m, i) => { m.material.opacity = m.userData.op * (0.85 + 0.15 * Math.sin(t * 0.3 + i * 1.3)); });
+  aim(now, s);
+}
+function render(now) {
+  if (tier < 2) { grade.uniforms.time.value = now % 1000; composer.render(); } else renderer.render(scene, camera);
+}
+
+// ---------- sound
+let ac, hum, humGain, muted = false;
+function audio() {
+  if (ac) return; try { ac = new AudioContext(); } catch { return; }
+  hum = ac.createOscillator(); hum.type = 'sawtooth'; hum.frequency.value = 55;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+  humGain = ac.createGain(); humGain.gain.value = 0; hum.connect(lp).connect(humGain).connect(ac.destination); hum.start();
+}
+function blip(f, dur = 0.12, type = 'sine', vol = 0.15, when = 0) {
+  if (!ac || muted) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const SFX = {
+  table: () => blip(70, 0.14, 'sine', 0.3), bump: () => blip(1700, 0.08, 'triangle', 0.12), smash: () => { blip(1300, 0.2, 'triangle', 0.2); blip(90, 0.18, 'sine', 0.3); },
+  wobble: () => blip(900, 0.05, 'triangle', 0.06), grab: () => blip(440, 0.05, 'square', 0.08), release: () => blip(330, 0.05, 'square', 0.06),
+  landed: () => blip(520, 0.05, 'triangle', 0.1), bounce: () => blip(1500, 0.06, 'triangle', 0.14), knock: () => blip(600, 0.05, 'triangle', 0.1), seated: () => blip(880, 0.07, 'sine', 0.1),
+  'end:win': () => [523, 659, 784, 1047].forEach((f, i) => blip(f, 0.25, 'sine', 0.16, i * 0.11)),
+  'end:bottle': () => { blip(1100, 0.3, 'triangle', 0.2, 0.05); blip(60, 0.3, 'sine', 0.35, 0.1); },
+  pinch: () => blip(440, 0.05, 'square', 0.08), unpinch: () => blip(330, 0.05, 'square', 0.06), slip: () => blip(330, 0.05, 'square', 0.06), back: () => blip(520, 0.05, 'triangle', 0.1), onbag: () => blip(520, 0.05, 'triangle', 0.1),
+  pop: () => { blip(260, 0.07, 'square', 0.16); blip(1200, 0.1, 'triangle', 0.14, 0.02); }, thunk: () => blip(90, 0.1, 'sine', 0.25), clunk: () => blip(700, 0.07, 'triangle', 0.12),
+  clang: () => { blip(1900, 0.25, 'triangle', 0.2); blip(1430, 0.3, 'triangle', 0.14); }, crumple: () => [2400, 1900, 2800].forEach((f, i) => blip(f, 0.04, 'sawtooth', 0.05, i * 0.03)),
+  in: () => blip(880, 0.07, 'sine', 0.1), open: () => { blip(660, 0.08, 'sine', 0.12); blip(880, 0.1, 'sine', 0.12, 0.08); }, jam: () => blip(160, 0.15, 'square', 0.12),
+  sealed: () => blip(600, 0.05, 'triangle', 0.1), early: () => blip(440, 0.05, 'square', 0.08), shut: () => blip(600, 0.05, 'triangle', 0.1), missed: () => blip(600, 0.05, 'triangle', 0.1),
+  'end:fail': () => blip(200, 0.4, 'sine', 0.15), 'end:spill': () => { blip(1100, 0.3, 'triangle', 0.2, 0.05); blip(60, 0.3, 'sine', 0.35, 0.1); },
+  'end:capgone': () => blip(200, 0.4, 'sine', 0.15), 'end:time': () => [392, 330, 262].forEach((f, i) => blip(f, 0.3, 'square', 0.07, i * 0.18))
+};
+
+// ---------- the two researchers
+const V = 'DR. VALE', O = 'DR. OSEI';
+const LINES = {
+  start: [[[V, 'Trial {n}. {task}'], [O, 'A person does this without looking.']],
+          [[V, 'Trial {n}.'], [O, 'Same {it}?'], [V, 'Same {it}.']],
+          [[O, 'Trial {n}. I have moved my coffee.']],
+          [[V, 'Trial {n}. Recording.'], [O, 'We are always recording.']]],
+  idle: [[[O, 'It is thinking.'], [V, 'It is not thinking.']], [[V, 'No movement.'], [O, 'Could be strategy.']]],
+  table: [[[O, 'It has found the table.']], [[V, 'That was the table.'], [O, 'The table is not part of the task.']]],
+  near: [[[V, 'Gripper is over the {it}.'], [O, 'Do not get excited.']]],
+  knock: [[[O, 'It punched the cap.'], [V, 'Closed gripper. Yes.']]],
+  grab: [[[V, 'It has the {it}.'], [O, 'Say nothing. It will hear you.']], [[V, 'It has the {it} again.'], [O, 'This is where the last one stopped.']]],
+  release: [[[V, 'It has let go of the {it}.'], [O, 'On purpose?'], [V, 'No.']], [[O, 'And down it goes.']]],
+  landed: [[[V, 'The {it} is on the table.'], [O, 'It was on the table before we started.']]],
+  bounce: [[[O, 'Off the rim.'], [V, 'Noted as "contact with bottle".']]],
+  wobble: [[[O, 'The bottle is fine. The bottle is fine.']], [[V, 'Bottle is rocking.'], [O, 'Nobody breathe.']]],
+  bump: [[[V, 'It touched the bottle with its arm.'], [O, 'Not the assignment.']]],
+  smash: [[[O, 'Too fast.'], [V, 'Much too fast.']]],
+  offcenter: [[[V, 'Cap is touching the bottle. Not on it.'], [O, 'A little to the side.']]],
+  swung: [[[V, 'The {it} is on the correct side of the table.'], [O, 'New record for this lab.']]],
+  seated: [[[O, 'It is on. Let go.'], [V, 'Let go of the cap.']]],
+  'end:win': [[[V, 'Capped. {t} seconds.'], [O, 'I need it to do that again for the paper.']], [[V, 'Capped in {t}.'], [O, 'Put it in the abstract.']]],
+  'end:bottle': [[[V, 'The bottle is on its side.'], [O, 'Could we call that partial?'], [V, 'No.']], [[O, 'Bottle down.'], [V, 'I will get the mop.']]],
+  'end:capgone': [[[V, 'The cap has left the table.'], [O, 'We have more caps.']]],
+  'end:lost': [[[V, 'The {it} has left the table.'], [O, 'We have more.']]],
+  'end:dropped': [[[V, 'The {it} is out of reach.'], [O, 'It can see it. It cannot get to it.']]],
+  'end:time': [[[V, 'Ninety seconds.'], [O, 'A person would be home by now.']]]
+};
+const NEW = [[[V, 'Trial {n}. {task}'], [O, 'No AI has passed this one.'], [V, 'No.']]]; // how the five unbeaten tasks open
+
+// ---------- the six tasks
+const K = k => `<kbd>${k}</kbd>`, quote = (n, q) => `Task ${n} of the Six Easy Tasks: “${q}” Humans score <b>100%</b>. No AI has passed it. You have 90 seconds.`;
+const ENDS = { time: ['Time', 'Ninety seconds are up.'], lost: ['Lost', 'It fell off the table.'], dropped: ['Dropped', 'It landed out of reach.'] };
+const LV = {
+  bottle: {
+    name: 'Cap the Bottle', short: 'Bottle', won: 'Capped', ai: '1.7%', it: 'cap', task: 'The task is to put the cap on the bottle.', close: 'closest the cap got to the bottle',
+    blurb: 'On the Six Easy Tasks robot benchmark, humans score <b>100%</b>. The best AI scores <b>1.7%</b>, and both of its wins were capping a bottle. You are the robot arm. You have 90 seconds.',
+    steps: [`Hold ${K('A')} to reach the cap`, `Hold ${K('Space')} to grip it`, `Let go of ${K('A')} to swing over`, `Hold ${K('D')} to level the cap`, `Tap ${K('S')} to lower it. Gently.`, `Let go of ${K('Space')}`],
+    ends: { bottle: ['Wipeout', 'The bottle is on its side.'], capgone: ['Cap lost', 'The cap fell off the table.'] },
+    marks: s => [[s.B.x, 0.056, 'BOTTLE'], [s.cap.home, 0.036, 'CAP']], focus: s => s.bottle.x
+  },
+  envelope: {
+    name: 'Post the Letter', short: 'Envelope', won: 'Posted', ai: '0%', it: 'letter', task: 'The task is to put the letter in the envelope.', close: 'closest the letter got to the envelope',
+    blurb: quote(2, 'Put the folded piece of paper into the envelope.'),
+    steps: [`Hold ${K('A')} to reach the letter`, `Hold ${K('Space')} to grip it`, `Let go of ${K('A')} to swing over`, `Wait for the letter to hang still`, `Tap ${K('S')} to lower it in. Gently.`, `Let go of ${K('Space')}`],
+    ends: { knocked: ['Knocked over', 'The envelope is lying on the table.'], crumpled: ['Crumpled', 'The letter no longer fits in anything.'], dropped: ['Dropped', 'The letter landed out of reach.'] },
+    marks: s => [[s.env.x, 0.05, 'ENVELOPE'], [s.paper.home, 0.036, 'LETTER']], focus: s => s.env.x,
+    lines: {
+      swing: [[[O, 'The letter is swinging.'], [V, 'It will stop. Eventually.']]],
+      crumple: [[[V, 'It hit the edge of the envelope.'], [O, 'The letter is getting shorter.']], [[O, 'Missed the opening.']]],
+      in: [[[V, 'The letter is in the opening.'], [O, 'Lower. Then let go.']]],
+      bump: [[[V, 'It nudged the envelope.'], [O, 'Careful.']]],
+      'end:knocked': [[[V, 'The envelope is lying down.'], [O, 'So is my confidence.']]],
+      'end:crumpled': [[[V, 'That is no longer a letter.'], [O, 'It is a ball.']]],
+      'end:win': [[[V, 'Letter is in the envelope. {t} seconds.'], [O, 'Nobody ask it to lick the flap.']]]
+    }
+  },
+  padlock: {
+    name: 'Open the Padlock', short: 'Padlock', won: 'Unlocked', ai: '0%', it: 'key', task: 'The task is to unlock the padlock with the key.', close: 'closest the key got to the keyhole',
+    blurb: quote(3, 'Unlock the padlock with the key.'),
+    steps: [`Hold ${K('A')} to reach the key`, `Hold ${K('Space')} to grip it`, `Let go of ${K('A')} to swing over`, `Hold ${K('S')} to tuck under the lock`, `Then hold ${K('D')} to point the key up`, `Ease off ${K('S')} to slide it in. Slowly.`],
+    ends: { lockoff: ['Unhooked', 'The padlock is off its hook. Still locked.'], dropped: ['Key dropped', 'The key landed out of reach.'] },
+    marks: s => [[s.key.home, 0.036, 'KEY'], [s.lock.px, 0.05, 'PADLOCK']], focus: s => s.lock.px,
+    lines: {
+      clunk: [[[V, 'Contact with the padlock.'], [O, 'Now it is swinging.']], [[O, 'That is not the keyhole.']]],
+      clang: [[[O, 'It hit the lock with the key.'], [V, 'It no longer has the key.']]],
+      tucked: [[[V, 'Key is under the lock.'], [O, 'Pointing at the wall.']]],
+      pointed: [[[V, 'Key is pointing up.'], [O, 'Now slowly. Slowly.']]],
+      'end:lockoff': [[[V, 'The padlock has come off the hook.'], [O, 'Still locked.']]],
+      'end:win': [[[V, 'Unlocked. {t} seconds.'], [O, 'With the key. I had money on brute force.']]]
+    }
+  },
+  backpack: {
+    name: 'Pack the Notebook', short: 'Backpack', won: 'Packed', ai: '0%', it: 'notebook', task: 'The task is to unzip the backpack and put the notebook in.',
+    blurb: quote(4, 'Unzip the backpack and put in the notebook.'),
+    steps: [`Hold ${K('S')} to reach the zip`, `Hold ${K('Space')} to pinch it`, `Ease off ${K('S')} to pull it open. Slowly.`, `Fetch the notebook with ${K('A')} and ${K('Space')}`, `Let go of ${K('A')}, hold ${K('S')} to bring it over`, `Let go of ${K('Space')}`],
+    ends: { dropped: ['Dropped', 'The notebook landed out of reach.'] },
+    marks: s => [[s.nb.home, 0.036, 'NOTEBOOK']], focus: () => 0.6,
+    lines: {
+      pinch: [[[V, 'It has the zip.'], [O, 'Slowly, or it jams.']]], unpinch: [[[O, 'It let go of the zip.']]],
+      jam: [[[O, 'Jammed.'], [V, 'Zips do that.']], [[V, 'It pulled too hard. The zip has jammed.']]],
+      slip: [[[O, 'It lost the zip.']]],
+      open: [[[V, 'Backpack is open.'], [O, 'Now the notebook.']]],
+      early: [[[V, 'It has the notebook.'], [O, 'The bag is still zipped.']]],
+      shut: [[[O, 'It dropped the notebook on a closed backpack.']]], missed: [[[V, 'Missed the opening.']]],
+      'end:win': [[[V, 'Notebook is in the bag. {t} seconds.'], [O, 'It did not zip it back up.'], [V, 'That is not in the task.']]]
+    }
+  },
+  container: {
+    name: 'Lift the Lid', short: 'Container', won: 'Lid off', ai: '0%', it: 'lid', task: 'The task is to take the lid off the container and put it on the table.',
+    blurb: quote(5, 'Remove the lid from the food container. Place the lid on the table beside the container.'),
+    steps: [`Hold ${K('S')} to reach the lid`, `Hold ${K('Space')} to grip it`, `Press ${K('A')} and let go of ${K('S')} together to pop it`, `Carry the lid clear of the container`, `Set it down low, then let go of ${K('Space')}`],
+    ends: { spill: ['Spilled', 'The whole container came up with the lid, then fell.'], clatter: ['Dropped', 'The lid has to be placed, not dropped.'], knocked: ['Knocked off', 'The container is on the floor.'], lost: ['Lost', 'The lid fell off the table.'] },
+    marks: s => [[s.box.x, 0.1, 'CONTAINER'], [Sim.fk([s.J[0].held, s.J[1].rest, s.J[2].rest]).T.x, 0.05, 'LID GOES HERE']], focus: s => s.box.x,
+    lines: {
+      dangle: [[[O, 'It is lifting the whole container.'], [V, 'The lid is still on.']]],
+      pop: [[[V, 'Lid is off.'], [O, 'Nothing spilled. Write that down.']]],
+      back: [[[V, 'It has put the lid back on.'], [O, 'That is the opposite of the task.']]],
+      bump: [[[O, 'It is pushing the container around.']]],
+      'end:spill': [[[V, 'The container fell.'], [O, 'That was my lunch.']]],
+      'end:clatter': [[[V, 'It dropped the lid from a height.'], [O, '"Place" was the word in the instructions.']]],
+      'end:knocked': [[[O, 'It pushed the container off the table.'], [V, 'Lid still on, though.']]],
+      'end:win': [[[V, 'Lid is on the table. {t} seconds.'], [O, 'Can I have my lunch back?']]]
+    }
+  },
+  ziplock: {
+    name: 'Free the Pen', short: 'Zip-lock', won: 'Pen out', ai: '0%', it: 'pen', task: 'The task is to open the bag and take the pen out. Without tearing the bag.',
+    blurb: quote(6, 'Open the zip-lock bag and take the pen out. Place the pen on the table beside the bag.'),
+    steps: [`Hold ${K('S')} to reach the bag`, `Hold ${K('Space')} to pinch the lip`, `Tap ${K('D')} quickly to peel it open. Never hold it.`, `Let go, then grip the pen`, `Hold ${K('D')} to lift it clear`, `Let go of ${K('Space')}`],
+    ends: { torn: ['Torn', 'The bag must not be torn. The bag is torn.'], lost: ['Lost', 'The pen fell off the table.'] },
+    marks: s => [[Sim.fk([s.J[0].rest, s.J[1].held, s.J[2].held]).T.x, 0.04, 'PEN GOES HERE']], focus: s => s.bag.lipX,
+    lines: {
+      pinch: [[[V, 'It has the lip of the bag.'], [O, 'Gently. It is the cheap kind.']]], unpinch: [[[O, 'It let go of the bag.']]],
+      sealed: [[[V, 'It is grabbing the pen through the bag.'], [O, 'The bag is closed. That is the task.']]],
+      open: [[[V, 'Bag is open. Not torn.'], [O, 'Further than any model got.']]],
+      onbag: [[[O, 'The pen is on the bag. Beside the bag, please.']]],
+      'end:torn': [[[V, 'It tore the bag.'], [O, 'The rules say do not tear the bag.'], [V, 'I wrote the rules.']]],
+      'end:win': [[[V, 'Pen is out. Bag intact. {t} seconds.'], [O, 'Frame the bag.']]]
+    }
+  }
+};
+
+let queue = [], subUntil = 0, picks = {};
+function say(key, urgent, vars = {}) {
+  const m = meta(), set = m.lines?.[key] ?? (key === 'start' && m.ai === '0%' && vars.n === 1 ? NEW : LINES[key]); if (!set) return;
+  const pk = lvId() + key; picks[pk] = (picks[pk] ?? -1) + 1; vars = { it: m.it, task: m.task, ...vars };
+  const lines = set[picks[pk] % set.length].map(([who, t]) => [who, t.replace(/\{(\w+)\}/g, (_, k) => vars[k])]);
+  if (urgent) { queue = lines; subUntil = 0; } else if (queue.length < 2) queue.push(...lines);
+}
+function subtitles(now) {
+  if (now < subUntil) return;
+  const next = queue.shift();
+  if (!next) { $('sub').innerHTML = ''; return; }
+  $('sub').innerHTML = `<span><i>${next[0]}</i>${next[1]}</span>`; subUntil = now + 1500 + next[1].length * 38;
+}
+
+// ---------- game loop
+const keys = { j1: 0, j2: 0, j3: 0, grip: 0 };
+const DAY0 = Date.UTC(2026, 11, 20) / 864e5; // daily bottle #1
+let cur = store.sel === 'daily' || LV[store.sel] ? store.sel : 'bottle', today = 0; // a level id, or 'daily'
+const lvId = () => cur === 'daily' ? 'bottle' : cur, meta = () => LV[lvId()];
+const title = () => cur === 'daily' ? 'Daily Bottle #' + (today - DAY0 + 1) : meta().name;
+function stat() { // the scores for what's selected. The daily bottle keeps its own, and they start again each day.
+  today = Math.floor(Date.now() / 864e5);
+  if (cur !== 'daily') return store.lv[cur];
+  if (store.daily?.day !== today) store.daily = { day: today, ...blank() };
+  return store.daily;
+}
+const fresh = seed => Sim.init(seed, lvId(), cur === 'daily' ? Sim.daily(today) : null);
+let sim, mode = 'title', acc = 0, last = performance.now(), lastInput = 0, saidFlags = {}, lastResult = '', steps = [];
+function stage() { // put the selected task on the bench
+  stat(); sim = fresh(1);
+  $('steps').innerHTML = meta().steps.map(t => `<li>${t}</li>`).join(''); steps = [...$('steps').children];
+  $('ai').textContent = meta().ai; paintMat(sim); queue = []; subUntil = 0;
+}
+
+function hud(s) {
+  const left = Math.max(0, C.time - s.t);
+  $('timer').textContent = left.toFixed(1); $('timer').classList.toggle('low', left < 15);
+  const done = s.L.steps(s); let now = done.findIndex(d => !d);
+  steps.forEach((li, i) => { li.classList.toggle('done', !!done[i]); li.classList.toggle('now', i === now); });
+  for (const k in keys) document.querySelector(`.key[data-k=${k}]`).classList.toggle('on', !!keys[k]);
+}
+function scoreline() {
+  const st = stat();
+  $('you').textContent = `${st.wins} / ${st.trials}`; $('trial').textContent = `${cur === 'daily' ? 'DAILY' : meta().short.toUpperCase()} · TRIAL ${Math.max(1, st.trials)}`; drawBoard();
+  $('scRate').textContent = st.trials ? (100 * st.wins / st.trials).toFixed(st.wins ? 1 : 0) + '%' : '-';
+  $('scBest').textContent = st.best === null ? '-' : st.best.toFixed(1) + 's';
+  $('scClose').textContent = st.close === null ? '-' : st.close + ' cm';
+  for (const el of $('tiles').children) {
+    const id = el.dataset.id, d = id === 'daily', v = d ? (store.daily?.day === today ? store.daily : blank()) : store.lv[id];
+    el.classList.toggle('sel', id === cur); el.classList.toggle('won', v.wins > 0);
+    el.lastChild.textContent = d ? (v.best !== null ? v.best.toFixed(1) + 's today' : v.trials ? v.trials + ' tries today' : 'new today') : v.trials ? `${v.wins} / ${v.trials}` : 'not tried';
+  }
+}
+function blurb() {
+  if (cur !== 'daily') return meta().blurb;
+  const P = sim.P, dx = Math.round((sim.B.x - Sim.init(1).B.x) * 100);
+  return `Today's bottle is ${dx ? Math.abs(dx) + ' cm ' + (dx > 0 ? 'further out' : 'closer in') : 'in the usual spot'}, ${P.hs > 1.03 ? 'taller' : P.hs < 0.97 ? 'shorter' : 'the usual height'}, and the wrist is ${P.wob > 1.2 ? 'loose' : P.wob < 0.8 ? 'stiff' : 'normal'}. `
+    + 'Everyone gets the same bottle. A new one arrives at midnight UTC.';
+}
+
+// The start page doubles as the pause menu.
+let armed = false;
+const row = (id, n, name, ai) => `<button class="tile" data-id="${id}"><span>${n}</span><span>${name}</span><span>100%</span><span>${ai}</span><span></span></button>`;
+$('tiles').innerHTML = Sim.LEVELS.map((id, i) => row(id, i + 1, LV[id].short, LV[id].ai)).join('') + row('daily', '', 'Daily bottle', LV.bottle.ai);
+for (const el of $('tiles').children) el.onclick = () => { if (mode !== 'title') return; cur = store.sel = el.dataset.id; save(); home(false); };
+function home(paused) {
+  mode = paused ? 'paused' : 'title'; for (const k in keys) keys[k] = 0;
+  if (!paused) stage();
+  $('homeTitle').textContent = paused ? 'Paused' : title(); $('homeBlurb').innerHTML = blurb(); $('start').textContent = paused ? 'Resume' : 'Start trial';
+  $('restart').hidden = $('quit').hidden = !paused; $('tiles').hidden = $('reset').hidden = paused; armed = false; $('reset').textContent = 'Reset scorecard';
+  scoreline(); $('end').hidden = true; $('title').hidden = false;
+  if (humGain) humGain.gain.setTargetAtTime(0, ac.currentTime, 0.03);
+}
+function resume() { mode = 'play'; acc = 0; lastInput = performance.now(); $('title').hidden = true; }
+function menu() { if (mode === 'play') home(true); else if (mode === 'paused') resume(); else if (mode === 'end') home(false); }
+
+function start() {
+  audio(); ac?.resume();
+  const st = stat(); st.trials++; save();
+  sim = fresh((Date.now() & 0xffff) + 1); paintMat(sim); mode = 'play'; acc = 0; saidFlags = {}; lastInput = performance.now();
+  scoreline(); $('title').hidden = true; $('end').hidden = true;
+  say('start', true, { n: st.trials });
+}
+function finish(s) {
+  mode = 'end';
+  const st = stat(), m = meta(), win = s.over === 'win', cm = isFinite(s.closest) ? Math.max(1, Math.round(s.closest * 100)) : null; // only some tasks have a distance to miss by
+  if (win) { st.wins++; if (st.best === null || s.time < st.best) st.best = s.time; } else if (cm) st.close = Math.min(st.close ?? Infinity, cm);
+  save();
+  scoreline();
+  const you = `${st.wins} for ${st.trials}`, [head, line] = win ? [m.won, `${s.time.toFixed(1)} seconds. Best ${st.best.toFixed(1)}.`] : m.ends[s.over] || ENDS[s.over];
+  $('endTitle').textContent = head; $('endLine').textContent = line;
+  $('endStat').innerHTML = (win || !cm ? '' : `<div class="miss"><b>${cm} cm</b>${m.close}</div>`)
+    + `<div class="vs"><div><b>100%</b>humans</div><div><b>${m.ai}</b>best AI</div><div><b>${st.wins} / ${st.trials}</b>you</div></div>`;
+  lastResult = `${title()}: ` + (win ? `done in ${s.time.toFixed(1)}s on trial ${st.trials}.` : `trial ${st.trials}, ` + (cm ? `${cm} cm away.` : `${head.toLowerCase()}.`))
+    + ` Humans: 100%. Best AI: ${m.ai}. Me: ${you}. ${location.href}`;
+  $('copy').textContent = 'Copy result';
+  setTimeout(() => { if (mode === 'end') $('end').hidden = false; }, win ? 1400 : 1700);
+}
+
+const URGENT = new Set(['grab', 'seated', 'smash', 'pinch', 'pop', 'open', 'in', 'clang', 'jam']);
+function frame(now) {
+  pace(now - last); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (mode === 'play' || mode === 'end') {
+    acc += dt;
+    while (acc >= C.dt) { Sim.step(sim, mode === 'play' ? keys : {}); acc -= C.dt; }
+    for (const e of sim.events.splice(0)) {
+      const end = e.startsWith('end:');
+      (SFX[e] || (end ? SFX['end:fail'] : null))?.(); if (SHAKE[e]) cam.shake = SHAKE[e];
+      if (end) { say(e, true, { t: sim.time?.toFixed(1) }); finish(sim); }
+      else if (URGENT.has(e)) say(e, true);
+      else if (e === 'release' && sim.seated > 0) {} // letting go on the bottle is the right move
+      else say(e);
+    }
+    if (mode === 'play') {
+      for (const f of ['near', 'swung', 'tucked', 'pointed']) if (sim.flags[f] && !saidFlags[f]) { saidFlags[f] = 1; if (f !== 'near' || !sim.flags.grabbed) say(f); }
+      if (now - lastInput > 7000) { say('idle'); lastInput = now; }
+    }
+    if (ac && humGain) {
+      const sp = mode === 'play' ? Math.abs(sim.w[0]) + Math.abs(sim.w[1]) + 0.5 * Math.abs(sim.w[2]) : 0, t = ac.currentTime;
+      humGain.gain.setTargetAtTime(muted ? 0 : Math.min(0.05, sp * 0.018), t, 0.04); hum.frequency.setTargetAtTime(48 + sp * 40, t, 0.04);
+    }
+  }
+  subtitles(now); hud(sim); draw(sim, now); render(now);
+  requestAnimationFrame(frame);
+}
+
+// ---------- input
+const KEYMAP = { KeyA: 'j1', KeyS: 'j2', KeyD: 'j3', Space: 'grip' };
+function go() { if (mode === 'paused') resume(); else if (mode !== 'play') start(); }
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = KEYMAP[e.code];
+  if (k) { keys[k] = 1; lastInput = performance.now(); audio(); e.preventDefault(); return; }
+  if (e.code === 'Enter') { e.preventDefault(); go(); }
+  else if (e.code === 'KeyR') start();
+  else if (e.code === 'Escape') menu();
+  else if (e.code === 'KeyM') toggleMute();
+});
+addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = 0; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') home(true); });
+for (const el of document.querySelectorAll('.key')) {
+  const k = el.dataset.k;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); keys[k] = 1; lastInput = performance.now(); audio(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { keys[k] = 0; });
+}
+addEventListener('click', e => e.target.closest?.('button')?.blur());
+function toggleMute() { muted = !muted; $('mute').textContent = muted ? 'SOUND OFF' : 'SOUND ON'; }
+$('mute').onclick = toggleMute; $('menu').onclick = menu; $('start').onclick = go; $('again').onclick = start;
+$('restart').onclick = start; $('quit').onclick = $('toMenu').onclick = () => home(false);
+$('reset').onclick = () => {
+  if (!armed) { armed = true; $('reset').textContent = 'Click again to erase every score'; return; }
+  armed = false; for (const id in store.lv) store.lv[id] = blank(); delete store.daily; save(); scoreline(); $('reset').textContent = 'All scores erased';
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(lastResult); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed'; } };
+
+home(false);
+scoreline(); draw(sim); requestAnimationFrame(frame);
+</script>
+<script>
+  addEventListener('error', e => { const d = document.createElement('div'); d.className = 'err'; d.textContent = 'Could not start: ' + (e.message || 'script failed to load'); document.body.append(d); });
+</script>
+</body>
+</html>
